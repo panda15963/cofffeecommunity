@@ -6,20 +6,33 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "seed:origins": "node scripts/seed-world-origins.mjs",
+    "postinstall": "node -e \"require('fs').copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs','public/maplibre-gl-worker.mjs')\""
   },
   "dependencies": {
+    "@googlemaps/markerclusterer": "^2.6.2",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.121.0",
+    "@vis.gl/react-google-maps": "^1.10.2",
+    "country-state-city": "^3.2.1",
+    "lucide-react": "^1.96.0",
+    "maplibre-gl": "^6.23.1",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "world-countries": "^5.1.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.5",
+    "@types/google.maps": "^3.67.1",
     "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "supabase": "^3.8.0",
     "tailwindcss": "4.3.5",
     "typescript": "^6.0.3"
   }

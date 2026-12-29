@@ -1,26 +1,157 @@
 @import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #faf7f2;
+  --foreground: #1f1915;
+  --surface: #ffffff;
+  --surface-muted: #f2ebe1;
+  --border-subtle: #e7ddd0;
+  --accent-espresso: #4a2c1d;
+  --accent-caramel: #b85d19;
+  --accent-origin: #2b5c43;
+}
+
+html.dark {
+  --background: #14100d;
+  --foreground: #f5ece2;
+  --surface: #1e1814;
+  --surface-muted: #2b221c;
+  --border-subtle: #3a2e26;
+  --accent-espresso: #613a25;
+  --accent-caramel: #e08234;
+  --accent-origin: #3d8b62;
+  color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border-subtle: var(--border-subtle);
+  --color-espresso: var(--accent-espresso);
+  --color-caramel: var(--accent-caramel);
+  --color-origin: var(--accent-origin);
+  --font-sans: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+/* Roasted Espresso Dark Mode surface & typography harmonization */
+html.dark .bg-white {
+  background-color: #261e19;
+}
+
+html.dark .bg-white.text-origin {
+  color: #a7f3d0;
+}
+
+html.dark .text-espresso {
+  color: #f5ece2;
+}
+
+html.dark .text-\[\#4f433a\],
+html.dark .text-\[\#5f5248\] {
+  color: #d7cbc0;
+}
+
+html.dark .text-\[\#6e6056\],
+html.dark .text-\[\#786a60\],
+html.dark .text-\[\#7c6d63\] {
+  color: #b7a99d;
+}
+
+html.dark .text-\[\#8a7c71\],
+html.dark .text-\[\#9c8e83\],
+html.dark .text-\[\#a39488\] {
+  color: #9e9084;
+}
+
+html.dark .bg-teal-50 {
+  background-color: rgba(15, 118, 110, 0.22);
+  border-color: rgba(45, 212, 191, 0.3);
+}
+html.dark .text-teal-950,
+html.dark .text-teal-900,
+html.dark .text-teal-800 {
+  color: #99f6e4;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/60,
+html.dark .bg-amber-50\/90 {
+  background-color: rgba(180, 83, 9, 0.2);
+  border-color: rgba(251, 191, 36, 0.28);
+}
+html.dark .bg-amber-100 {
+  background-color: rgba(217, 119, 6, 0.28);
+}
+html.dark .text-amber-950,
+html.dark .text-amber-900,
+html.dark .text-amber-800 {
+  color: #fde68a;
+}
+
+html.dark .bg-emerald-50 {
+  background-color: rgba(22, 101, 52, 0.24);
+  border-color: rgba(74, 222, 128, 0.28);
+}
+html.dark .bg-emerald-100 {
+  background-color: rgba(22, 101, 52, 0.34);
+}
+html.dark .text-emerald-900,
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #a7f3d0;
+}
+
+html.dark .bg-red-50 {
+  background-color: rgba(153, 27, 27, 0.25);
+}
+html.dark .text-red-900,
+html.dark .text-red-600 {
+  color: #fca5a5;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color: #f5ece2;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #8c7d72;
+}
+
+html.dark svg text {
+  fill: #ede2d6;
+}
+
+html.dark .maplibregl-popup-content {
+  background: #1e1814 !important;
+  color: #f5ece2 !important;
+  border-color: #3a2e26 !important;
+}
+
+/* Custom MapLibre popup styling */
+.maplibregl-popup-content {
+  border-radius: 14px !important;
+  padding: 12px 14px !important;
+  box-shadow: 0 12px 30px rgba(31, 25, 21, 0.16) !important;
+  border: 1px solid #e7ddd0 !important;
+  font-family: inherit !important;
+}
+
+.maplibregl-popup-close-button {
+  font-size: 16px !important;
+  padding: 4px 8px !important;
+  color: #6e6056 !important;
 }

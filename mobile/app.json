@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "BrewAtlas",
+    "slug": "brewatlas",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "brewatlas",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#faf7f2"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.brewatlas.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "주변 스페셜티 카페와 원두 산지 지도를 표시하기 위해 위치 정보를 사용합니다."
+      }
+    },
+    "android": {
+      "package": "com.brewatlas.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#4a2c1d"
+      }
+    },
+    "plugins": ["expo-router"]
+  }
+}
