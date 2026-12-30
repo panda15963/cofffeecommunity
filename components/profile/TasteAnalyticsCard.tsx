@@ -2,7 +2,11 @@ import Link from "next/link";
 import { Compass, Sparkles, Sprout } from "lucide-react";
 import { CountryFlag } from "@/components/ui/CountryFlag";
 import { GLOBAL_COFFEE_FARMS } from "@/lib/domain/global-coffee-farms";
-import { getProcessLabel, type Locale } from "@/lib/i18n/translations";
+import {
+  getProcessLabel,
+  translateFlavorNote,
+  type Locale,
+} from "@/lib/i18n/translations";
 import type { BeanLog, BeanMapOriginStat, ProcessMethod } from "@/lib/domain/types";
 
 interface TasteAnalyticsCardProps {
@@ -212,7 +216,9 @@ export function TasteAnalyticsCard({
             </div>
             {topFlavors.length === 0 ? (
               <p className="text-xs text-[#8a7c71]">
-                아직 기록된 향미 노트가 없습니다.
+                {isEn
+                  ? "No flavor notes logged yet."
+                  : "아직 기록된 향미 노트가 없습니다."}
               </p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
@@ -226,8 +232,11 @@ export function TasteAnalyticsCard({
                     }`}
                   >
                     <Sparkles className="h-3 w-3 text-caramel" />
-                    {flavor}
-                    <span className="opacity-70 text-[10px]">{count}회</span>
+                    {translateFlavorNote(flavor, locale)}
+                    <span className="opacity-70 text-[10px]">
+                      {count}
+                      {isEn ? "x" : "회"}
+                    </span>
                   </span>
                 ))}
               </div>
@@ -289,7 +298,7 @@ export function TasteAnalyticsCard({
                             key={f}
                             className="rounded bg-surface px-1.5 py-0.5 text-[10px] text-[#6e6056]"
                           >
-                            {f}
+                            {translateFlavorNote(f, locale)}
                           </span>
                         ))}
                       </div>

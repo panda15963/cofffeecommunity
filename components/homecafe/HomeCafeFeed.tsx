@@ -12,11 +12,13 @@ import {
   Heart,
   MapPin,
   MessageCircle,
+  Pencil,
   Plus,
   Scale,
   Send,
   Thermometer,
   Timer,
+  Trash2,
   UserCheck,
   UserPlus,
   Wrench,
@@ -25,9 +27,11 @@ import {
 import {
   addPostCommentAction,
   createHomeCafePostAction,
+  deleteHomeCafePostAction,
   getPostCommentsAction,
   toggleBookmarkAction,
   togglePostLikeAction,
+  updateHomeCafePostAction,
   type PostCommentItem,
 } from "@/app/actions/homecafe";
 import { toggleFollowUserAction } from "@/app/actions/social";
@@ -37,7 +41,11 @@ import { ImageUploader } from "@/components/ui/ImageUploader";
 import { ReportButton } from "@/components/ui/ReportButton";
 import { formatSeconds } from "@/lib/domain/constants";
 import { useLocale } from "@/lib/i18n/LocaleContext";
-import { BREW_METHOD_I18N, getBrewMethodLabel } from "@/lib/i18n/translations";
+import {
+  BREW_METHOD_I18N,
+  getBrewMethodLabel,
+  localizeSamplePost,
+} from "@/lib/i18n/translations";
 import type { BeanLog, BrewMethod, HomeCafePost } from "@/lib/domain/types";
 
 interface HomeCafeFeedProps {
@@ -111,6 +119,7 @@ export function HomeCafeFeed({
 
   // Composer state
   const [showComposer, setShowComposer] = useState(false);
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [brewMethod, setBrewMethod] = useState<BrewMethod>("pour_over");
@@ -232,6 +241,70 @@ export function HomeCafeFeed({
     }
   }
 
+  function resetComposer() {
+    setEditingPostId(null);
+    setTitle("");
+    setContent("");
+    setBrewMethod("pour_over");
+    setBeanLogId("");
+    setDoseG("15");
+    setWaterMl("240");
+    setWaterTempC("92");
+    setTotalTimeSec("150");
+    setGrindSize("");
+    setGearInput("Hario V60, Comandante C40");
+    setPostPhotos([]);
+    setPostError(null);
+  }
+
+  function handleStartEditPost(post: HomeCafePost) {
+    setEditingPostId(post.id);
+    setTitle(post.title);
+    setContent(post.content);
+    setBrewMethod(post.brew_method);
+    setBeanLogId(post.bean_log_id ?? "");
+    setDoseG(post.recipe.dose_g ? String(post.recipe.dose_g) : "");
+    setWaterMl(post.recipe.water_ml ? String(post.recipe.water_ml) : "");
+    setWaterTempC(
+      post.recipe.water_temp_c ? String(post.recipe.water_temp_c) : ""
+    );
+    setTotalTimeSec(
+      post.recipe.total_time_sec ? String(post.recipe.total_time_sec) : ""
+    );
+    setGrindSize(post.recipe.grind_size ?? "");
+    setGearInput(post.gear_tags.join(", "));
+    setPostPhotos(post.photos ?? []);
+    setPostError(null);
+    setPostNotice(null);
+    setShowComposer(true);
+    document
+      .getElementById("homecafe-composer")
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  async function handleDeletePost(postId: string) {
+    if (
+      !window.confirm(
+        pick("이 레시피 게시글을 삭제할까요?", "Delete this recipe post?")
+      )
+    ) {
+      return;
+    }
+    const res = await deleteHomeCafePostAction(postId);
+    if (res.requiresAuth) {
+      openLoginModal();
+      return;
+    }
+    if (res.ok) {
+      setPosts((prev) => prev.filter((p) => p.id !== postId));
+      if (editingPostId === postId) {
+        resetComposer();
+        setShowComposer(false);
+      }
+      setPostNotice(pick("레시피를 삭제했습니다.", "Recipe deleted."));
+    }
+  }
+
   async function handleCreatePost(e: React.FormEvent) {
     e.preventDefault();
     setPostError(null);
@@ -243,7 +316,12 @@ export function HomeCafeFeed({
       .filter(Boolean)
       .slice(0, 8);
 
+    const existingEditing = editingPostId
+      ? posts.find((p) => p.id === editingPostId)
+      : undefined;
+
     const recipe = {
+      ...(existingEditing?.recipe ?? {}),
       dose_g: Number(doseG) || undefined,
       water_ml: Number(waterMl) || undefined,
       water_temp_c: Number(waterTempC) || undefined,
@@ -252,15 +330,25 @@ export function HomeCafeFeed({
     };
 
     setSubmittingPost(true);
-    const res = await createHomeCafePostAction({
-      title,
-      content,
-      brew_method: brewMethod,
-      bean_log_id: beanLogId || null,
-      gear_tags: gearTags,
-      photos: postPhotos,
-      recipe,
-    });
+    const res = editingPostId
+      ? await updateHomeCafePostAction(editingPostId, {
+          title,
+          content,
+          brew_method: brewMethod,
+          bean_log_id: beanLogId || null,
+          gear_tags: gearTags,
+          photos: postPhotos,
+          recipe,
+        })
+      : await createHomeCafePostAction({
+          title,
+          content,
+          brew_method: brewMethod,
+          bean_log_id: beanLogId || null,
+          gear_tags: gearTags,
+          photos: postPhotos,
+          recipe,
+        });
     setSubmittingPost(false);
 
     if (res.requiresAuth) {
@@ -269,11 +357,44 @@ export function HomeCafeFeed({
     }
 
     if (!res.ok) {
-      setPostError(res.error ?? "레시피 등록에 실패했습니다.");
+      setPostError(
+        res.error ??
+          (editingPostId
+            ? "레시피 수정에 실패했습니다."
+            : "레시피 등록에 실패했습니다.")
+      );
       return;
     }
 
     const linkedBean = beanLogs.find((b) => b.id === beanLogId);
+    if (editingPostId) {
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === editingPostId
+            ? (res.data ?? {
+                ...p,
+                bean_log_id: beanLogId || null,
+                bean_summary: linkedBean
+                  ? `${linkedBean.bean_name} · ${linkedBean.roaster_name}`
+                  : undefined,
+                title,
+                content,
+                brew_method: brewMethod,
+                recipe,
+                gear_tags: gearTags,
+                photos: postPhotos,
+              })
+            : p
+        )
+      );
+      resetComposer();
+      setShowComposer(false);
+      setPostNotice(
+        pick("홈카페 레시피가 수정되었습니다.", "Recipe updated.")
+      );
+      return;
+    }
+
     const created: HomeCafePost = res.data ?? {
       id: `local-post-${posts.length + 1}`,
       user_id: "demo-user",
@@ -295,10 +416,7 @@ export function HomeCafeFeed({
     };
 
     setPosts((prev) => [created, ...prev]);
-    setTitle("");
-    setContent("");
-    setGrindSize("");
-    setPostPhotos([]);
+    resetComposer();
     setShowComposer(false);
     setPostNotice(
       res.demoOnly
@@ -477,7 +595,15 @@ export function HomeCafeFeed({
 
             <button
               type="button"
-              onClick={() => setShowComposer((v) => !v)}
+              onClick={() => {
+                if (showComposer) {
+                  resetComposer();
+                  setShowComposer(false);
+                } else {
+                  resetComposer();
+                  setShowComposer(true);
+                }
+              }}
               className="ml-1 inline-flex items-center gap-1 rounded-full bg-caramel px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#9c4c13]"
             >
               {showComposer ? (
@@ -502,31 +628,37 @@ export function HomeCafeFeed({
         {/* Home Cafe Recipe Composer */}
         {showComposer && (
           <form
+            id="homecafe-composer"
             onSubmit={handleCreatePost}
             className="rounded-3xl border border-border-subtle bg-surface p-6 shadow-sm space-y-4"
           >
             <h3 className="text-base font-bold text-espresso">
-              새 홈카페 브루잉 레시피 공유
+              {editingPostId
+                ? pick("홈카페 레시피 수정", "Edit Brew Recipe")
+                : pick("새 홈카페 브루잉 레시피 공유", "Share a New Brew Recipe")}
             </h3>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div className="sm:col-span-2 lg:col-span-1">
                 <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                  제목 *
+                  {pick("제목 *", "Title *")}
                 </label>
                 <input
                   type="text"
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="예: 에티오피아 예가체프 V60 클린 추출"
+                  placeholder={pick(
+                    "예: 에티오피아 예가체프 V60 클린 추출",
+                    "e.g. Ethiopia Yirgacheffe V60 Clean Pour"
+                  )}
                   className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs outline-none focus:border-caramel"
                 />
               </div>
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                  추출 방식
+                  {pick("추출 방식", "Brew Method")}
                 </label>
                 <select
                   value={brewMethod}
@@ -545,14 +677,17 @@ export function HomeCafeFeed({
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                  사용한 원두 기록 연결 (선택)
+                  {pick(
+                    "사용한 원두 기록 연결 (선택)",
+                    "Link Bean Tasting Log (Optional)"
+                  )}
                 </label>
                 <select
                   value={beanLogId}
                   onChange={(e) => setBeanLogId(e.target.value)}
                   className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs outline-none focus:border-caramel"
                 >
-                  <option value="">연결 안 함</option>
+                  <option value="">{pick("연결 안 함", "None")}</option>
                   {beanLogs.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.bean_name} ({b.roaster_name})
@@ -565,7 +700,7 @@ export function HomeCafeFeed({
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               <div>
                 <label className="mb-1 block text-[11px] font-semibold text-[#5f5248]">
-                  원두량 (g)
+                  {pick("원두량 (g)", "Dose (g)")}
                 </label>
                 <input
                   type="number"
@@ -576,7 +711,7 @@ export function HomeCafeFeed({
               </div>
               <div>
                 <label className="mb-1 block text-[11px] font-semibold text-[#5f5248]">
-                  물량 (ml)
+                  {pick("물량 (ml)", "Water (ml)")}
                 </label>
                 <input
                   type="number"
@@ -587,7 +722,7 @@ export function HomeCafeFeed({
               </div>
               <div>
                 <label className="mb-1 block text-[11px] font-semibold text-[#5f5248]">
-                  물 온도 (°C)
+                  {pick("물 온도 (°C)", "Water Temp (°C)")}
                 </label>
                 <input
                   type="number"
@@ -598,7 +733,7 @@ export function HomeCafeFeed({
               </div>
               <div>
                 <label className="mb-1 block text-[11px] font-semibold text-[#5f5248]">
-                  추출 시간 (초)
+                  {pick("추출 시간 (초)", "Total Time (sec)")}
                 </label>
                 <input
                   type="number"
@@ -609,13 +744,13 @@ export function HomeCafeFeed({
               </div>
               <div className="col-span-2 sm:col-span-1">
                 <label className="mb-1 block text-[11px] font-semibold text-[#5f5248]">
-                  분쇄도
+                  {pick("분쇄도", "Grind Size")}
                 </label>
                 <input
                   type="text"
                   value={grindSize}
                   onChange={(e) => setGrindSize(e.target.value)}
-                  placeholder="C40 24클릭"
+                  placeholder={pick("C40 24클릭", "C40 24 clicks")}
                   className="w-full rounded-xl border border-border-subtle bg-background px-3 py-1.5 text-xs outline-none focus:border-caramel"
                 />
               </div>
@@ -623,7 +758,7 @@ export function HomeCafeFeed({
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                사용 장비 (쉼표로 구분)
+                {pick("사용 장비 (쉼표로 구분)", "Brewing Gear (comma-separated)")}
               </label>
               <input
                 type="text"
@@ -635,27 +770,33 @@ export function HomeCafeFeed({
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-[#5f5248]">
-                홈카페 사진 (최대 3장 · 자동 WebP 압축)
+                {pick(
+                  "홈카페 사진 (최대 3장 · 자동 WebP 압축)",
+                  "Photos (up to 3 · auto WebP compression)"
+                )}
               </label>
               <ImageUploader
                 bucket="homecafe-photos"
                 value={postPhotos}
                 onChange={setPostPhotos}
                 maxFiles={3}
-                label="사진 추가"
+                label={pick("사진 추가", "Add Photo")}
               />
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                추출 노트 & 팁 *
+                {pick("추출 노트 & 팁 *", "Brew Notes & Tips *")}
               </label>
               <textarea
                 rows={3}
                 required
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                placeholder="푸어링 패턴, 맛의 변화, 추천 팁을 공유해 보세요."
+                placeholder={pick(
+                  "푸어링 패턴, 맛의 변화, 추천 팁을 공유해 보세요.",
+                  "Share your pouring pattern, tasting impressions, and tips."
+                )}
                 className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs outline-none focus:border-caramel"
               />
             </div>
@@ -667,17 +808,24 @@ export function HomeCafeFeed({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setShowComposer(false)}
+                onClick={() => {
+                  resetComposer();
+                  setShowComposer(false);
+                }}
                 className="rounded-xl border border-border-subtle px-4 py-2 text-xs font-semibold text-[#5f5248]"
               >
-                취소
+                {pick("취소", "Cancel")}
               </button>
               <button
                 type="submit"
                 disabled={submittingPost}
                 className="rounded-xl bg-espresso px-5 py-2 text-xs font-semibold text-amber-50 hover:bg-espresso/90 disabled:opacity-60"
               >
-                {submittingPost ? "등록 중..." : "레시피 등록"}
+                {submittingPost
+                  ? pick("저장 중...", "Saving...")
+                  : editingPostId
+                    ? pick("수정 저장", "Save Changes")
+                    : pick("레시피 등록", "Publish Recipe")}
               </button>
             </div>
           </form>
@@ -685,7 +833,8 @@ export function HomeCafeFeed({
 
         {/* Recipe Cards Grid */}
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {visiblePosts.map((post) => {
+          {visiblePosts.map((rawPost) => {
+            const post = localizeSamplePost(rawPost, locale);
             const liked = Boolean(likedIds[post.id]);
             const saved = Boolean(savedIds[post.id]);
             const commentsOpen = openCommentsPostId === post.id;
@@ -699,19 +848,22 @@ export function HomeCafeFeed({
                 <div className="space-y-4">
                   {/* Author & Brew Method */}
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-muted text-xs font-bold text-espresso">
+                    <Link
+                      href={`/users/${post.user_id}`}
+                      className="group flex items-center gap-2.5 min-w-0"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-muted text-xs font-bold text-espresso group-hover:bg-caramel/15 group-hover:text-caramel transition">
                         {post.author_name.slice(0, 2)}
                       </span>
-                      <div>
-                        <div className="text-sm font-semibold text-espresso">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold text-espresso group-hover:text-caramel group-hover:underline">
                           {post.author_name}
                         </div>
-                        <div className="text-[11px] text-[#8a7c71]">
+                        <div className="truncate text-[11px] text-[#8a7c71]">
                           @{post.author_username}
                         </div>
                       </div>
-                    </div>
+                    </Link>
                     <div className="flex items-center gap-1.5">
                       {(!user || user.id !== post.user_id) && (
                         <button
@@ -904,7 +1056,30 @@ export function HomeCafeFeed({
                     </div>
 
                     <div className="flex items-center gap-2.5">
-                      <ReportButton targetType="post" targetId={post.id} label="" />
+                      {user && user.id === post.user_id ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditPost(post)}
+                            aria-label={pick("레시피 수정", "Edit recipe")}
+                            title={pick("수정", "Edit")}
+                            className="text-[#8a7c71] transition hover:text-espresso"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeletePost(post.id)}
+                            aria-label={pick("레시피 삭제", "Delete recipe")}
+                            title={pick("삭제", "Delete")}
+                            className="text-[#8a7c71] transition hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      ) : (
+                        <ReportButton targetType="post" targetId={post.id} label="" />
+                      )}
                       <button
                         type="button"
                         onClick={() => handleToggleSave(post.id)}
@@ -929,7 +1104,7 @@ export function HomeCafeFeed({
                     <div className="space-y-2 rounded-2xl bg-background p-3">
                       {postComments.length === 0 ? (
                         <p className="text-[11px] text-[#8a7c71]">
-                          첫 번째 댓글을 남겨보세요.
+                          {pick("첫 번째 댓글을 남겨보세요.", "Be the first to comment.")}
                         </p>
                       ) : (
                         <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
@@ -952,13 +1127,13 @@ export function HomeCafeFeed({
                           type="text"
                           value={commentDraft}
                           onChange={(e) => setCommentDraft(e.target.value)}
-                          placeholder="댓글 입력..."
+                          placeholder={pick("댓글 입력...", "Write a comment...")}
                           className="flex-1 rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-xs outline-none focus:border-caramel"
                         />
                         <button
                           type="submit"
                           disabled={submittingComment}
-                          aria-label="댓글 등록"
+                          aria-label={pick("댓글 등록", "Post comment")}
                           className="flex h-7 w-7 items-center justify-center rounded-full bg-espresso text-amber-50 hover:bg-espresso/90 disabled:opacity-60"
                         >
                           <Send className="h-3.5 w-3.5" />
@@ -974,8 +1149,14 @@ export function HomeCafeFeed({
         {visiblePosts.length === 0 && (
           <div className="rounded-3xl border border-dashed border-border-subtle bg-surface p-10 text-center text-xs text-[#7c6d63]">
             {feedScope === "following"
-              ? "아직 팔로우한 브루어의 레시피가 없습니다. 전체 피드에서 마음에 드는 브루어를 팔로우해 보세요!"
-              : "선택한 추출 방식에 등록된 레시피가 아직 없습니다."}
+              ? pick(
+                  "아직 팔로우한 브루어의 레시피가 없습니다. 전체 피드에서 마음에 드는 브루어를 팔로우해 보세요!",
+                  "No recipes from brewers you follow yet. Follow your favorite brewers in All Posts!"
+                )
+              : pick(
+                  "선택한 추출 방식에 등록된 레시피가 아직 없습니다.",
+                  "No recipes found for this brew method yet."
+                )}
           </div>
         )}
       </section>

@@ -7,6 +7,7 @@ export interface AdminAccessResult {
   isAdmin: boolean;
   userId: string | null;
   email: string | null;
+  displayName: string | null;
   role: "admin" | "user" | null;
 }
 
@@ -45,6 +46,7 @@ export async function getAdminAccess(): Promise<AdminAccessResult> {
       isAdmin: false,
       userId: null,
       email: null,
+      displayName: null,
       role: null,
     };
   }
@@ -59,6 +61,7 @@ export async function getAdminAccess(): Promise<AdminAccessResult> {
       isAdmin: false,
       userId: null,
       email: null,
+      displayName: null,
       role: null,
     };
   }
@@ -68,25 +71,42 @@ export async function getAdminAccess(): Promise<AdminAccessResult> {
   const isEnvAdmin = Boolean(email && adminEmails.has(email));
 
   let dbRole: "admin" | "user" = "user";
+  let displayName: string | null = null;
   try {
-    const { data: profile } = await supabase
+    const { data: profile, error: profileErr } = await supabase
       .from("profiles")
-      .select("role")
+      .select("role, display_name")
       .eq("id", user.id)
       .maybeSingle();
 
-    if (profile?.role === "admin") {
-      dbRole = "admin";
-    } else if (isEnvAdmin) {
-      // Automatically promote env-listed admin email in DB once the role column exists
-      const serviceClient = createSupabaseServiceClient();
-      if (serviceClient) {
-        await serviceClient
-          .from("profiles")
-          .update({ role: "admin" })
-          .eq("id", user.id);
+    if (profileErr) {
+      const { data: basicProfile } = await supabase
+        .from("profiles")
+        .select("display_name")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (basicProfile?.display_name) {
+        displayName = String(basicProfile.display_name);
       }
-      dbRole = "admin";
+      if (isEnvAdmin) dbRole = "admin";
+    } else {
+      if (profile?.display_name) {
+        displayName = String(profile.display_name);
+      }
+
+      if (profile?.role === "admin") {
+        dbRole = "admin";
+      } else if (isEnvAdmin) {
+        // Automatically promote env-listed admin email in DB once the role column exists
+        const serviceClient = createSupabaseServiceClient();
+        if (serviceClient) {
+          await serviceClient
+            .from("profiles")
+            .update({ role: "admin" })
+            .eq("id", user.id);
+        }
+        dbRole = "admin";
+      }
     }
   } catch {
     if (isEnvAdmin) dbRole = "admin";
@@ -98,6 +118,7 @@ export async function getAdminAccess(): Promise<AdminAccessResult> {
     isAdmin,
     userId: user.id,
     email,
+    displayName,
     role: isAdmin ? "admin" : "user",
   };
 }

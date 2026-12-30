@@ -80,10 +80,11 @@ export function InstallAppButton() {
         type="button"
         onClick={() => void handleClick()}
         title={pick("스마트폰·PC에 BrewAtlas 앱 설치", "Install BrewAtlas App")}
-        className="inline-flex items-center gap-1 rounded-full border border-caramel/35 bg-caramel/10 px-2.5 py-1.5 text-[11px] font-bold text-caramel transition hover:bg-caramel/20"
+        aria-label={pick("앱 설치", "Install App")}
+        className="inline-flex h-8 w-8 2xl:w-auto 2xl:px-2.5 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-caramel/35 bg-caramel/10 text-[11px] font-bold text-caramel transition hover:bg-caramel/20"
       >
-        <Download className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">
+        <Download className="h-3.5 w-3.5 shrink-0" />
+        <span className="hidden 2xl:inline">
           {pick("앱 설치", "Install")}
         </span>
       </button>

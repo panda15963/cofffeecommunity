@@ -523,3 +523,286 @@ export async function getHomeCafePosts(): Promise<DataResult<HomeCafePost[]>> {
     return { data: SAMPLE_HOMECAFE_POSTS, source: "demo" };
   }
 }
+
+export interface PublicUserProfileData {
+  id: string;
+  display_name: string;
+  username: string;
+  bio: string;
+  avatar_url: string | null;
+  favorite_brew_method: BrewMethod | null;
+  created_at: string | null;
+  followerCount: number;
+  followingCount: number;
+  isFollowing: boolean;
+  isSelf: boolean;
+  posts: HomeCafePost[];
+  beanLogs: BeanLog[];
+  collections: CafeCollection[];
+  originStats: BeanMapOriginStat[];
+}
+
+export async function getPublicUserProfile(
+  userId: string
+): Promise<PublicUserProfileData | null> {
+  const isUuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      userId
+    );
+
+  // Fallback for sample/demo user profiles so clicking sample cards works cleanly
+  if (!isSupabaseConfigured() || !isUuid) {
+    const samplePosts = SAMPLE_HOMECAFE_POSTS.filter((p) => p.user_id === userId);
+    const sampleLogs = SAMPLE_BEAN_LOGS.filter((l) => l.user_id === userId);
+    if (samplePosts.length === 0 && sampleLogs.length === 0) return null;
+
+    const firstPost = samplePosts[0];
+    const firstLog = sampleLogs[0];
+    const displayName =
+      firstPost?.author_name ?? firstLog?.author_name ?? "Coffee Brewer";
+    const username =
+      firstPost?.author_username ??
+      (displayName.toLowerCase().replace(/[^a-z0-9_]/g, "") || "brewer");
+
+    return {
+      id: userId,
+      display_name: displayName,
+      username,
+      bio: "스페셜티 커피와 홈카페 추출을 기록하는 브루어입니다.",
+      avatar_url: null,
+      favorite_brew_method: firstPost?.brew_method ?? firstLog?.brew_method ?? "pour_over",
+      created_at: firstPost?.created_at ?? null,
+      followerCount: 12,
+      followingCount: 8,
+      isFollowing: false,
+      isSelf: false,
+      posts: samplePosts,
+      beanLogs: sampleLogs,
+      collections: [],
+      originStats: buildSampleBeanMapStats(true),
+    };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    if (!supabase) return null;
+
+    const [
+      {
+        data: { user: viewer },
+      },
+      profileRes,
+    ] = await Promise.all([
+      supabase.auth.getUser(),
+      supabase
+        .from("profiles")
+        .select("id, display_name, username, bio, avatar_url, created_at")
+        .eq("id", userId)
+        .maybeSingle(),
+    ]);
+
+    if (profileRes.error || !profileRes.data) return null;
+    const p = profileRes.data;
+
+    const [
+      postsRes,
+      logsRes,
+      collectionsRes,
+      followersRes,
+      followingRes,
+      viewerFollowRes,
+      originStatsRes,
+    ] = await Promise.all([
+      supabase
+        .from("homecafe_posts")
+        .select(
+          `
+          id, user_id, bean_log_id, title, content, brew_method, recipe,
+          gear_tags, photos, like_count, comment_count, created_at,
+          bean_logs:bean_log_id (bean_name, roaster_name)
+        `
+        )
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(30),
+      supabase
+        .from("bean_logs")
+        .select(
+          `
+          id, user_id, origin_id, roastery_cafe_id, bean_name, roaster_name,
+          process, roast_level, variety, flavor_notes, acidity, sweetness, body,
+          balance, rating, brew_method, memo, photo_url, is_public, tasted_at,
+          coffee_origins:origin_id (country_code, country_name_ko, region_name_ko)
+        `
+        )
+        .eq("user_id", userId)
+        .eq("is_public", true)
+        .order("tasted_at", { ascending: false })
+        .limit(50),
+      supabase
+        .from("cafe_collections")
+        .select(
+          `
+          id, user_id, title, description, city_tag, share_slug, is_public, created_at,
+          profiles:user_id (display_name),
+          cafe_collection_items (
+            id, cafe_id, note, sort_order,
+            cafes (
+              id, name, country_code, city, address, latitude, longitude,
+              is_roastery, tags, description, website_url, instagram_handle,
+              cover_photo_url, avg_rating, review_count
+            )
+          )
+        `
+        )
+        .eq("user_id", userId)
+        .eq("is_public", true)
+        .order("created_at", { ascending: false })
+        .limit(12),
+      supabase
+        .from("user_follows")
+        .select("follower_id", { count: "exact", head: true })
+        .eq("following_id", userId),
+      supabase
+        .from("user_follows")
+        .select("following_id", { count: "exact", head: true })
+        .eq("follower_id", userId),
+      viewer && viewer.id !== userId
+        ? supabase
+            .from("user_follows")
+            .select("follower_id")
+            .eq("follower_id", viewer.id)
+            .eq("following_id", userId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      getBeanMapStats(userId),
+    ]);
+
+    const displayName = p.display_name || p.username || "Coffee Brewer";
+    const username = p.username || "brewer";
+
+    const posts: HomeCafePost[] = (postsRes.data ?? []).map((row) => {
+      const bean = Array.isArray(row.bean_logs)
+        ? row.bean_logs[0]
+        : row.bean_logs;
+      return {
+        id: row.id,
+        user_id: row.user_id,
+        author_name: displayName,
+        author_username: username,
+        bean_log_id: row.bean_log_id,
+        bean_summary: bean
+          ? `${bean.bean_name} · ${bean.roaster_name}`
+          : undefined,
+        title: row.title,
+        content: row.content,
+        brew_method: row.brew_method as BrewMethod,
+        recipe: (row.recipe ?? {}) as BrewRecipe,
+        gear_tags: row.gear_tags ?? [],
+        photos: row.photos ?? [],
+        like_count: row.like_count ?? 0,
+        comment_count: row.comment_count ?? 0,
+        created_at: row.created_at,
+      };
+    });
+
+    const beanLogs: BeanLog[] = (logsRes.data ?? []).map((row) => {
+      const origin = Array.isArray(row.coffee_origins)
+        ? row.coffee_origins[0]
+        : row.coffee_origins;
+      return {
+        id: row.id,
+        user_id: row.user_id,
+        author_name: displayName,
+        origin_id: row.origin_id,
+        origin_country_code: origin?.country_code ?? "ET",
+        origin_country_ko: origin?.country_name_ko ?? "미지정",
+        origin_region_ko: origin?.region_name_ko ?? "",
+        roastery_cafe_id: row.roastery_cafe_id,
+        bean_name: row.bean_name,
+        roaster_name: row.roaster_name,
+        process: row.process as ProcessMethod,
+        roast_level: row.roast_level as RoastLevel,
+        variety: row.variety,
+        flavor_notes: row.flavor_notes ?? [],
+        acidity: row.acidity,
+        sweetness: row.sweetness,
+        body: row.body,
+        balance: row.balance,
+        rating: Number(row.rating),
+        brew_method: row.brew_method as BrewMethod,
+        memo: row.memo ?? "",
+        photo_url: row.photo_url,
+        is_public: row.is_public,
+        tasted_at: row.tasted_at,
+      };
+    });
+
+    const collections = collectionsRes.error
+      ? []
+      : mapCollectionRows(
+          (collectionsRes.data ?? []) as unknown as Record<string, unknown>[]
+        );
+
+    // Derive favorite brew method from the user's posts and bean logs
+    const methodFreq = new Map<BrewMethod, number>();
+    for (const post of posts) {
+      methodFreq.set(
+        post.brew_method,
+        (methodFreq.get(post.brew_method) ?? 0) + 1
+      );
+    }
+    for (const log of beanLogs) {
+      methodFreq.set(
+        log.brew_method,
+        (methodFreq.get(log.brew_method) ?? 0) + 1
+      );
+    }
+    const favoriteBrewMethod =
+      Array.from(methodFreq.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ??
+      null;
+
+    return {
+      id: p.id,
+      display_name: displayName,
+      username,
+      bio: p.bio ?? "",
+      avatar_url: p.avatar_url ?? null,
+      favorite_brew_method: favoriteBrewMethod,
+      created_at: p.created_at ?? null,
+      followerCount: followersRes.error ? 0 : (followersRes.count ?? 0),
+      followingCount: followingRes.error ? 0 : (followingRes.count ?? 0),
+      isFollowing: Boolean(viewerFollowRes.data),
+      isSelf: Boolean(viewer && viewer.id === userId),
+      posts,
+      beanLogs,
+      collections,
+      originStats: originStatsRes.data,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function getPublicTourSlugs(): Promise<
+  Array<{ share_slug: string; updated_at: string }>
+> {
+  if (!isSupabaseConfigured()) return [];
+  try {
+    const supabase = await createSupabaseServerClient();
+    if (!supabase) return [];
+    const { data, error } = await supabase
+      .from("cafe_collections")
+      .select("share_slug, created_at")
+      .eq("is_public", true)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error || !data) return [];
+    return data.map((row) => ({
+      share_slug: String(row.share_slug),
+      updated_at: String(row.created_at),
+    }));
+  } catch {
+    return [];
+  }
+}

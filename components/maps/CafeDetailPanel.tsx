@@ -24,6 +24,7 @@ import { CountryFlag } from "@/components/ui/CountryFlag";
 import { ImageUploader } from "@/components/ui/ImageUploader";
 import { ReportButton } from "@/components/ui/ReportButton";
 import { useLocale } from "@/lib/i18n/LocaleContext";
+import { translateCafeTag } from "@/lib/i18n/translations";
 import type { Cafe, CafeCollection, CafeReview } from "@/lib/domain/types";
 
 const UUID_REGEX =
@@ -47,7 +48,7 @@ export function CafeDetailPanel({
   onReviewAdded,
 }: CafeDetailPanelProps) {
   const { openLoginModal } = useLoginModal();
-  const { pick } = useLocale();
+  const { locale, pick } = useLocale();
   const isPersistedInDb = UUID_REGEX.test(cafe.id);
 
   const [reviews, setReviews] = useState<CafeReview[]>([]);
@@ -363,7 +364,7 @@ export function CafeDetailPanel({
             key={tag}
             className="rounded-full bg-surface-muted px-2.5 py-0.5 text-[11px] font-medium text-espresso"
           >
-            #{tag}
+            #{translateCafeTag(tag, locale)}
           </span>
         ))}
       </div>
@@ -412,7 +413,7 @@ export function CafeDetailPanel({
       {showTourPicker && collections.length > 0 && (
         <div className="space-y-1.5 rounded-2xl border border-border-subtle bg-background p-3">
           <div className="text-[11px] font-bold text-[#6e6056]">
-            담을 카페 투어 컬렉션 선택
+            {pick("담을 카페 투어 컬렉션 선택", "Select a Tour Collection")}
           </div>
           {collections.map((col) => (
             <button
@@ -424,7 +425,9 @@ export function CafeDetailPanel({
             >
               <span className="truncate">{col.title}</span>
               <span className="text-[10px] text-caramel">
-                {addingToTourId === col.id ? "추가 중..." : "+ 담기"}
+                {addingToTourId === col.id
+                  ? pick("추가 중...", "Adding...")
+                  : pick("+ 담기", "+ Add")}
               </span>
             </button>
           ))}
@@ -453,7 +456,7 @@ export function CafeDetailPanel({
           className="space-y-2.5 rounded-2xl border border-border-subtle bg-background p-3.5"
         >
           <div className="flex items-center justify-between text-xs font-semibold text-espresso">
-            <span>별점 선택</span>
+            <span>{pick("별점 선택", "Rating")}</span>
             <div className="flex items-center gap-1">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
@@ -478,7 +481,10 @@ export function CafeDetailPanel({
             type="text"
             value={menuInput}
             onChange={(e) => setMenuInput(e.target.value)}
-            placeholder="마신 메뉴 (쉼표 구분, 예: 게이샤 드립, 플랫화이트)"
+            placeholder={pick(
+              "마신 메뉴 (쉼표 구분, 예: 게이샤 드립, 플랫화이트)",
+              "Ordered items (comma-separated, e.g. Geisha Pour Over, Flat White)"
+            )}
             className="w-full rounded-xl border border-border-subtle bg-surface px-3 py-1.5 text-xs outline-none focus:border-caramel"
           />
 
@@ -487,7 +493,10 @@ export function CafeDetailPanel({
             required
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="원두 퀄리티, 공간 분위기, 추천 포인트 등을 남겨주세요."
+            placeholder={pick(
+              "원두 퀄리티, 공간 분위기, 추천 포인트 등을 남겨주세요.",
+              "Share coffee quality, atmosphere, and recommended drinks."
+            )}
             className="w-full rounded-xl border border-border-subtle bg-surface px-3 py-1.5 text-xs outline-none focus:border-caramel"
           />
 
@@ -496,7 +505,7 @@ export function CafeDetailPanel({
             value={reviewPhotos}
             onChange={setReviewPhotos}
             maxFiles={3}
-            label="카페 사진"
+            label={pick("카페 사진", "Cafe Photos")}
             compact
           />
 
@@ -505,7 +514,9 @@ export function CafeDetailPanel({
             disabled={submittingReview}
             className="w-full rounded-xl bg-espresso py-2 text-xs font-semibold text-amber-50 hover:bg-espresso/90 disabled:opacity-60"
           >
-            {submittingReview ? "등록 중..." : "방문 리뷰 등록"}
+            {submittingReview
+              ? pick("등록 중...", "Submitting...")
+              : pick("방문 리뷰 등록", "Submit Review")}
           </button>
         </form>
       )}
@@ -514,7 +525,7 @@ export function CafeDetailPanel({
       <div className="border-t border-border-subtle pt-3 space-y-2">
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold text-espresso">
-            방문 리뷰 ({reviews.length})
+            {pick("방문 리뷰", "Reviews")} ({reviews.length})
           </span>
           <div className="flex items-center gap-3">
             {cafe.website_url && (
@@ -524,7 +535,7 @@ export function CafeDetailPanel({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 font-semibold text-caramel hover:underline"
               >
-                웹사이트 <ExternalLink className="h-3 w-3" />
+                {pick("웹사이트", "Website")} <ExternalLink className="h-3 w-3" />
               </a>
             )}
             {cafe.instagram_handle && (
@@ -537,10 +548,15 @@ export function CafeDetailPanel({
         </div>
 
         {loadingReviews ? (
-          <p className="text-[11px] text-[#8a7c71]">리뷰를 불러오는 중...</p>
+          <p className="text-[11px] text-[#8a7c71]">
+            {pick("리뷰를 불러오는 중...", "Loading reviews...")}
+          </p>
         ) : reviews.length === 0 ? (
           <p className="rounded-xl bg-background px-3 py-2 text-[11px] text-[#7c6d63]">
-            아직 등록된 리뷰가 없습니다. 첫 번째 방문 후기를 남겨보세요!
+            {pick(
+              "아직 등록된 리뷰가 없습니다. 첫 번째 방문 후기를 남겨보세요!",
+              "No reviews yet. Be the first to share your visit!"
+            )}
           </p>
         ) : (
           <div className="space-y-2 max-h-40 overflow-y-auto pr-1">

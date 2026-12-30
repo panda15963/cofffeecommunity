@@ -19,7 +19,6 @@ export interface CityOption {
 
 export interface WorldCountryItem {
   code: string;
-  flag: string;
   nameKo: string;
   nameEn: string;
   continent: ContinentName;
@@ -30,7 +29,6 @@ export interface WorldCountryItem {
 
 export interface CountryOption {
   code: string;
-  flag: string;
   nameKo: string;
   nameEn: string;
   continent: ContinentName;
@@ -41,7 +39,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   // ================= 아시아 =================
   {
     code: "KR",
-    flag: "🇰🇷",
     nameKo: "대한민국",
     nameEn: "South Korea",
     continent: "아시아",
@@ -62,7 +59,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "JP",
-    flag: "🇯🇵",
     nameKo: "일본",
     nameEn: "Japan",
     continent: "아시아",
@@ -79,7 +75,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "TW",
-    flag: "🇹🇼",
     nameKo: "대만",
     nameEn: "Taiwan",
     continent: "아시아",
@@ -92,7 +87,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "TH",
-    flag: "🇹🇭",
     nameKo: "태국",
     nameEn: "Thailand",
     continent: "아시아",
@@ -104,7 +98,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "VN",
-    flag: "🇻🇳",
     nameKo: "베트남",
     nameEn: "Vietnam",
     continent: "아시아",
@@ -117,7 +110,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "SG",
-    flag: "🇸🇬",
     nameKo: "싱가포르",
     nameEn: "Singapore",
     continent: "아시아",
@@ -127,7 +119,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "HK",
-    flag: "🇭🇰",
     nameKo: "홍콩",
     nameEn: "Hong Kong",
     continent: "아시아",
@@ -138,7 +129,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "CN",
-    flag: "🇨🇳",
     nameKo: "중국",
     nameEn: "China",
     continent: "아시아",
@@ -150,7 +140,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "ID",
-    flag: "🇮🇩",
     nameKo: "인도네시아",
     nameEn: "Indonesia",
     continent: "아시아",
@@ -164,7 +153,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   // ================= 유럽 =================
   {
     code: "GB",
-    flag: "🇬🇧",
     nameKo: "영국",
     nameEn: "United Kingdom",
     continent: "유럽",
@@ -177,7 +165,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "FR",
-    flag: "🇫🇷",
     nameKo: "프랑스",
     nameEn: "France",
     continent: "유럽",
@@ -190,7 +177,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "IT",
-    flag: "🇮🇹",
     nameKo: "이탈리아",
     nameEn: "Italy",
     continent: "유럽",
@@ -204,7 +190,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "DE",
-    flag: "🇩🇪",
     nameKo: "독일",
     nameEn: "Germany",
     continent: "유럽",
@@ -217,7 +202,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "ES",
-    flag: "🇪🇸",
     nameKo: "스페인",
     nameEn: "Spain",
     continent: "유럽",
@@ -230,7 +214,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "PT",
-    flag: "🇵🇹",
     nameKo: "포르투갈",
     nameEn: "Portugal",
     continent: "유럽",
@@ -241,7 +224,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "DK",
-    flag: "🇩🇰",
     nameKo: "덴마크",
     nameEn: "Denmark",
     continent: "유럽",
@@ -252,7 +234,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "NO",
-    flag: "🇳🇴",
     nameKo: "노르웨이",
     nameEn: "Norway",
     continent: "유럽",
@@ -263,7 +244,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "SE",
-    flag: "🇸🇪",
     nameKo: "스웨덴",
     nameEn: "Sweden",
     continent: "유럽",
@@ -274,7 +254,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "NL",
-    flag: "🇳🇱",
     nameKo: "네덜란드",
     nameEn: "Netherlands",
     continent: "유럽",
@@ -285,7 +264,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "CH",
-    flag: "🇨🇭",
     nameKo: "스위스",
     nameEn: "Switzerland",
     continent: "유럽",
@@ -297,7 +275,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "AT",
-    flag: "🇦🇹",
     nameKo: "오스트리아",
     nameEn: "Austria",
     continent: "유럽",
@@ -308,7 +285,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "CZ",
-    flag: "🇨🇿",
     nameKo: "체코",
     nameEn: "Czech Republic",
     continent: "유럽",
@@ -319,7 +295,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "GR",
-    flag: "🇬🇷",
     nameKo: "그리스",
     nameEn: "Greece",
     continent: "유럽",
@@ -332,7 +307,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   // ================= 북미·중미 =================
   {
     code: "US",
-    flag: "🇺🇸",
     nameKo: "미국",
     nameEn: "United States",
     continent: "북미·중미",
@@ -350,7 +324,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "CA",
-    flag: "🇨🇦",
     nameKo: "캐나다",
     nameEn: "Canada",
     continent: "북미·중미",
@@ -362,7 +335,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "MX",
-    flag: "🇲🇽",
     nameKo: "멕시코",
     nameEn: "Mexico",
     continent: "북미·중미",
@@ -375,7 +347,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   // ================= 오세아니아 =================
   {
     code: "AU",
-    flag: "🇦🇺",
     nameKo: "호주",
     nameEn: "Australia",
     continent: "오세아니아",
@@ -388,7 +359,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "NZ",
-    flag: "🇳🇿",
     nameKo: "뉴질랜드",
     nameEn: "New Zealand",
     continent: "오세아니아",
@@ -401,7 +371,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   // ================= 남미 =================
   {
     code: "CO",
-    flag: "🇨🇴",
     nameKo: "콜롬비아",
     nameEn: "Colombia",
     continent: "남미",
@@ -412,7 +381,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "BR",
-    flag: "🇧🇷",
     nameKo: "브라질",
     nameEn: "Brazil",
     continent: "남미",
@@ -423,7 +391,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "PE",
-    flag: "🇵🇪",
     nameKo: "페루",
     nameEn: "Peru",
     continent: "남미",
@@ -434,7 +401,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "AR",
-    flag: "🇦🇷",
     nameKo: "아르헨티나",
     nameEn: "Argentina",
     continent: "남미",
@@ -446,7 +412,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   // ================= 중동·아프리카 =================
   {
     code: "TR",
-    flag: "🇹🇷",
     nameKo: "튀르키예",
     nameEn: "Turkey",
     continent: "중동·아프리카",
@@ -456,7 +421,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "AE",
-    flag: "🇦🇪",
     nameKo: "아랍에미리트",
     nameEn: "UAE",
     continent: "중동·아프리카",
@@ -467,7 +431,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "ZA",
-    flag: "🇿🇦",
     nameKo: "남아프리카공화국",
     nameEn: "South Africa",
     continent: "중동·아프리카",
@@ -477,7 +440,6 @@ export const WORLD_LOCATIONS: CountryOption[] = [
   },
   {
     code: "ET",
-    flag: "🇪🇹",
     nameKo: "에티오피아",
     nameEn: "Ethiopia",
     continent: "중동·아프리카",

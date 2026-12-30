@@ -15,7 +15,10 @@ import { COLORS } from "@/lib/theme";
 export default function ProfileScreen() {
   const [user, setUser] = useState<User | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
+  const [authTab, setAuthTab] = useState<"signin" | "signup">("signin");
+  const [nickname, setNickname] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -31,20 +34,48 @@ export default function ProfileScreen() {
     return () => subscription.unsubscribe();
   }, []);
 
-  async function handleSendMagicLink() {
-    if (!supabase || !email.trim()) return;
+  async function handleSignIn() {
+    if (!supabase || !email.trim() || !password) return;
     setLoading(true);
     setMessage("");
-    const { error } = await supabase.auth.signInWithOtp({
+    const { error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
-      options: { emailRedirectTo: "brewatlas://auth/callback" },
+      password,
     });
     setLoading(false);
-    setMessage(
-      error
-        ? error.message
-        : "입력하신 이메일로 로그인 링크를 보냈습니다. 메일함을 확인해 주세요."
-    );
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setModalVisible(false);
+    }
+  }
+
+  async function handleSignUp() {
+    if (!supabase || !email.trim() || password.length < 6) {
+      setMessage("이메일과 6자 이상의 비밀번호를 입력해 주세요.");
+      return;
+    }
+    const displayName = nickname.trim() || email.trim().split("@")[0];
+    setLoading(true);
+    setMessage("");
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        emailRedirectTo: "brewatlas://auth/callback",
+        data: { full_name: displayName, name: displayName },
+      },
+    });
+    setLoading(false);
+    if (error) {
+      setMessage(error.message);
+    } else if (data.session) {
+      setModalVisible(false);
+    } else {
+      setMessage(
+        "회원가입이 완료되었습니다. 메일함의 인증 링크를 확인해 주세요."
+      );
+    }
   }
 
   async function handleSignOut() {
@@ -57,12 +88,15 @@ export default function ProfileScreen() {
     <View style={styles.container}>
       <View style={styles.card}>
         <Text style={styles.title}>
-          {user ? user.email?.split("@")[0] : "BrewAtlas 브루어"}
+          {user
+            ? (user.user_metadata?.full_name as string | undefined) ||
+              user.email?.split("@")[0]
+            : "BrewAtlas 브루어"}
         </Text>
         <Text style={styles.sub}>
           {user
             ? `로그인됨 · ${user.email}`
-            : "로그인하면 웹과 앱의 원두 도감·카페 리뷰·홈카페 레시피가 동기화됩니다."}
+            : "로그인하거나 회원가입하면 웹과 앱의 원두 도감·카페 리뷰·홈카페 레시피가 동기화됩니다."}
         </Text>
 
         {user ? (
@@ -72,14 +106,17 @@ export default function ProfileScreen() {
         ) : (
           <TouchableOpacity
             style={styles.primaryBtn}
-            onPress={() => setModalVisible(true)}
+            onPress={() => {
+              setMessage("");
+              setModalVisible(true);
+            }}
           >
-            <Text style={styles.primaryBtnText}>로그인 팝업 열기</Text>
+            <Text style={styles.primaryBtnText}>로그인 / 회원가입</Text>
           </TouchableOpacity>
         )}
       </View>
 
-      {/* Native Popup Login Modal */}
+      {/* Native Popup Login / Sign-Up Modal */}
       <Modal
         visible={modalVisible}
         transparent
@@ -91,30 +128,83 @@ export default function ProfileScreen() {
           onPress={() => setModalVisible(false)}
         >
           <Pressable style={styles.modalCard} onPress={() => {}}>
-            <Text style={styles.modalTitle}>BrewAtlas 로그인</Text>
-            <Text style={styles.modalSub}>
-              {isMobileSupabaseConfigured
-                ? "이메일을 입력하면 매직 링크로 간편 로그인됩니다."
-                : "mobile/.env 파일에 Supabase URL과 Anon Key를 먼저 설정해 주세요."}
-            </Text>
+            <Text style={styles.modalTitle}>BrewAtlas 시작하기</Text>
 
-            {isMobileSupabaseConfigured && (
+            <View style={styles.tabRow}>
+              <TouchableOpacity
+                style={[styles.tabBtn, authTab === "signin" && styles.tabActive]}
+                onPress={() => {
+                  setAuthTab("signin");
+                  setMessage("");
+                }}
+              >
+                <Text
+                  style={[
+                    styles.tabText,
+                    authTab === "signin" && styles.tabTextActive,
+                  ]}
+                >
+                  로그인
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.tabBtn, authTab === "signup" && styles.tabActive]}
+                onPress={() => {
+                  setAuthTab("signup");
+                  setMessage("");
+                }}
+              >
+                <Text
+                  style={[
+                    styles.tabText,
+                    authTab === "signup" && styles.tabTextActive,
+                  ]}
+                >
+                  회원가입
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {!isMobileSupabaseConfigured ? (
+              <Text style={styles.modalSub}>
+                mobile/.env 파일에 Supabase URL과 Anon Key를 먼저 설정해 주세요.
+              </Text>
+            ) : (
               <>
+                {authTab === "signup" && (
+                  <TextInput
+                    style={styles.input}
+                    value={nickname}
+                    onChangeText={setNickname}
+                    placeholder="닉네임 (예: 성수동바리스타)"
+                  />
+                )}
                 <TextInput
                   style={styles.input}
                   value={email}
                   onChangeText={setEmail}
-                  placeholder="brewer@example.com"
+                  placeholder="이메일 (brewer@example.com)"
                   keyboardType="email-address"
                   autoCapitalize="none"
+                />
+                <TextInput
+                  style={styles.input}
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="비밀번호 (6자 이상)"
+                  secureTextEntry
                 />
                 <TouchableOpacity
                   style={styles.primaryBtn}
                   disabled={loading}
-                  onPress={handleSendMagicLink}
+                  onPress={authTab === "signup" ? handleSignUp : handleSignIn}
                 >
                   <Text style={styles.primaryBtnText}>
-                    {loading ? "전송 중..." : "이메일 로그인 링크 받기"}
+                    {loading
+                      ? "처리 중..."
+                      : authTab === "signup"
+                        ? "회원가입 완료"
+                        : "이메일로 로그인"}
                   </Text>
                 </TouchableOpacity>
               </>
@@ -147,12 +237,28 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 20, fontWeight: "800", color: COLORS.espresso },
   sub: { fontSize: 13, color: COLORS.muted, lineHeight: 19 },
+  tabRow: {
+    flexDirection: "row",
+    backgroundColor: COLORS.background,
+    borderRadius: 12,
+    padding: 4,
+    gap: 4,
+  },
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 9,
+    alignItems: "center",
+  },
+  tabActive: { backgroundColor: COLORS.espresso },
+  tabText: { fontSize: 13, fontWeight: "700", color: COLORS.muted },
+  tabTextActive: { color: "#fffbeb" },
   primaryBtn: {
     backgroundColor: COLORS.espresso,
     borderRadius: 14,
     paddingVertical: 13,
     alignItems: "center",
-    marginTop: 6,
+    marginTop: 4,
   },
   primaryBtnText: { color: "#fffbeb", fontSize: 14, fontWeight: "700" },
   secondaryBtn: {
@@ -174,7 +280,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderRadius: 24,
     padding: 22,
-    gap: 12,
+    gap: 10,
   },
   modalTitle: { fontSize: 18, fontWeight: "800", color: COLORS.espresso },
   modalSub: { fontSize: 12, color: COLORS.muted, lineHeight: 18 },

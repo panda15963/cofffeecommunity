@@ -68,7 +68,6 @@ export function getAllWorldCountries(): WorldCountryItem[] {
 
     list.push({
       code,
-      flag: "",
       nameKo: resolveKoreanName(code, c.translations?.kor?.common, c.name.common),
       nameEn: c.name.common,
       continent,

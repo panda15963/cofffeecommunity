@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { useLoginModal } from "@/components/auth/LoginModalContext";
+import { useLocale } from "@/lib/i18n/LocaleContext";
 import {
   uploadCommunityImage,
   type StorageBucket,
@@ -22,10 +23,12 @@ export function ImageUploader({
   value,
   onChange,
   maxFiles = 3,
-  label = "사진 추가",
+  label,
   compact = false,
 }: ImageUploaderProps) {
   const { openLoginModal } = useLoginModal();
+  const { pick } = useLocale();
+  const resolvedLabel = label ?? pick("사진 추가", "Add Photo");
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +112,9 @@ export function ImageUploader({
               <ImagePlus className="h-4 w-4 text-caramel" />
             )}
             <span className="font-medium">
-              {uploading ? "압축·업로드 중" : label}
+              {uploading
+                ? pick("압축·업로드 중", "Uploading...")
+                : resolvedLabel}
             </span>
           </button>
         )}

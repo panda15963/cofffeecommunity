@@ -23,6 +23,7 @@ async function MainLayoutInner({ children }: { children: React.ReactNode }) {
       initialLocale={initialLocale}
       initialTheme={initialTheme}
       isAdmin={adminAccess.isAdmin}
+      profileDisplayName={adminAccess.displayName}
     >
       {children}
     </AppShell>

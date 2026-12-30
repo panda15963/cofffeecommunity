@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Globe2,
   Package,
+  Pencil,
   Plus,
   Search,
   Sparkles,
@@ -18,6 +19,7 @@ import {
   createBeanLogAction,
   deleteBeanLogAction,
   updateBeanInventoryAction,
+  updateBeanLogAction,
 } from "@/app/actions/beans";
 import { useLoginModal } from "@/components/auth/LoginModalContext";
 import { CountryFlag } from "@/components/ui/CountryFlag";
@@ -37,6 +39,8 @@ import {
   getInventoryLabel,
   getProcessLabel,
   getRoastLabel,
+  localizeSampleBeanLog,
+  translateFlavorNote,
 } from "@/lib/i18n/translations";
 import { createBeanLogSchema } from "@/lib/domain/schemas";
 import type {
@@ -100,6 +104,7 @@ export function BeanLogWorkbench({
   );
 
   const [showForm, setShowForm] = useState(hasPrefill);
+  const [editingLogId, setEditingLogId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
@@ -157,12 +162,68 @@ export function BeanLogWorkbench({
     );
   }
 
+  function resetForm() {
+    setEditingLogId(null);
+    setBeanName("");
+    setRoasterName("");
+    setOriginId(prefilledOriginId);
+    setProcess("washed");
+    setRoastLevel("light");
+    setBrewMethod("pour_over");
+    setVariety("");
+    setRoastedAt("");
+    setInventoryStatus("peak");
+    setRemainingGrams("200");
+    setSelectedFlavors(["자스민", "복숭아"]);
+    setAcidity(4);
+    setSweetness(4);
+    setBody(3);
+    setBalance(4);
+    setRating(4.5);
+    setMemo("");
+    setBeanPhotos([]);
+    setFormError(null);
+  }
+
+  function handleStartEdit(log: BeanLog) {
+    setEditingLogId(log.id);
+    setBeanName(log.bean_name);
+    setRoasterName(log.roaster_name);
+    setOriginId(log.origin_id);
+    setProcess(log.process);
+    setRoastLevel(log.roast_level);
+    setBrewMethod(log.brew_method);
+    setVariety(log.variety ?? "");
+    setRoastedAt(log.roasted_at ?? "");
+    setInventoryStatus(log.inventory_status ?? "peak");
+    setRemainingGrams(
+      typeof log.remaining_grams === "number" ? String(log.remaining_grams) : ""
+    );
+    setSelectedFlavors(log.flavor_notes ?? []);
+    setAcidity(log.acidity);
+    setSweetness(log.sweetness);
+    setBody(log.body);
+    setBalance(log.balance);
+    setRating(log.rating);
+    setMemo(log.memo ?? "");
+    setBeanPhotos(log.photo_url ? [log.photo_url] : []);
+    setFormError(null);
+    setSaveNotice(null);
+    setShowForm(true);
+    document
+      .getElementById("new-log")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
     setSaveNotice(null);
 
-    const today = new Date().toISOString().slice(0, 10);
+    const existing = editingLogId
+      ? logs.find((item) => item.id === editingLogId)
+      : undefined;
+    const tastedAt = existing?.tasted_at ?? new Date().toISOString().slice(0, 10);
     const parsed = createBeanLogSchema.safeParse({
       origin_id: originId,
       bean_name: beanName,
@@ -180,7 +241,7 @@ export function BeanLogWorkbench({
       memo,
       photo_url: beanPhotos[0] ?? null,
       is_public: true,
-      tasted_at: today,
+      tasted_at: tastedAt,
       roasted_at: roastedAt || null,
       inventory_status: inventoryStatus,
       remaining_grams: remainingGrams ? Number(remainingGrams) : null,
@@ -193,11 +254,17 @@ export function BeanLogWorkbench({
 
     const origin = origins.find((o) => o.id === originId);
     setSubmitting(true);
-    const res = await createBeanLogAction({
-      ...parsed.data,
-      origin_country_code: origin?.country_code,
-      origin_region_name: origin?.region_name,
-    });
+    const res = editingLogId
+      ? await updateBeanLogAction(editingLogId, {
+          ...parsed.data,
+          origin_country_code: origin?.country_code,
+          origin_region_name: origin?.region_name,
+        })
+      : await createBeanLogAction({
+          ...parsed.data,
+          origin_country_code: origin?.country_code,
+          origin_region_name: origin?.region_name,
+        });
     setSubmitting(false);
 
     if (res.requiresAuth) {
@@ -206,7 +273,54 @@ export function BeanLogWorkbench({
     }
 
     if (!res.ok) {
-      setFormError(res.error ?? "원두 기록 저장에 실패했습니다.");
+      setFormError(
+        res.error ??
+          (editingLogId
+            ? "원두 기록 수정에 실패했습니다."
+            : "원두 기록 저장에 실패했습니다.")
+      );
+      return;
+    }
+
+    if (editingLogId) {
+      setLogs((prev) =>
+        prev.map((item) =>
+          item.id === editingLogId
+            ? (res.data ?? {
+                ...item,
+                origin_id: originId,
+                origin_country_code:
+                  origin?.country_code ?? item.origin_country_code,
+                origin_country_ko:
+                  origin?.country_name_ko ?? item.origin_country_ko,
+                origin_region_ko:
+                  origin?.region_name_ko ?? item.origin_region_ko,
+                bean_name: parsed.data.bean_name,
+                roaster_name: parsed.data.roaster_name,
+                process: parsed.data.process,
+                roast_level: parsed.data.roast_level,
+                variety: parsed.data.variety ?? null,
+                flavor_notes: parsed.data.flavor_notes,
+                acidity: parsed.data.acidity,
+                sweetness: parsed.data.sweetness,
+                body: parsed.data.body,
+                balance: parsed.data.balance,
+                rating: parsed.data.rating,
+                brew_method: parsed.data.brew_method,
+                memo: parsed.data.memo,
+                photo_url: parsed.data.photo_url ?? null,
+                roasted_at: parsed.data.roasted_at ?? null,
+                inventory_status: parsed.data.inventory_status ?? "peak",
+                remaining_grams: parsed.data.remaining_grams ?? null,
+              })
+            : item
+        )
+      );
+      resetForm();
+      setShowForm(false);
+      setSaveNotice(
+        pick("원두 테이스팅 노트가 수정되었습니다.", "Bean log updated.")
+      );
       return;
     }
 
@@ -234,21 +348,14 @@ export function BeanLogWorkbench({
       memo: parsed.data.memo,
       photo_url: parsed.data.photo_url ?? null,
       is_public: true,
-      tasted_at: today,
+      tasted_at: tastedAt,
       roasted_at: parsed.data.roasted_at ?? null,
       inventory_status: parsed.data.inventory_status ?? "peak",
       remaining_grams: parsed.data.remaining_grams ?? null,
     };
 
     setLogs((prev) => [newEntry, ...prev]);
-    setBeanName("");
-    setRoasterName("");
-    setVariety("");
-    setRoastedAt("");
-    setRemainingGrams("200");
-    setInventoryStatus("peak");
-    setMemo("");
-    setBeanPhotos([]);
+    resetForm();
     setShowForm(false);
     setSaveNotice(
       res.demoOnly
@@ -315,7 +422,15 @@ export function BeanLogWorkbench({
           <button
             id="new-log"
             type="button"
-            onClick={() => setShowForm((v) => !v)}
+            onClick={() => {
+              if (showForm) {
+                resetForm();
+                setShowForm(false);
+              } else {
+                resetForm();
+                setShowForm(true);
+              }
+            }}
             className="inline-flex items-center gap-1.5 rounded-full bg-caramel px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#9c4c13]"
           >
             {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
@@ -333,7 +448,7 @@ export function BeanLogWorkbench({
         </div>
       )}
 
-      {/* Create Bean Log Form */}
+      {/* Create / Edit Bean Log Form */}
       {showForm && (
         <form
           onSubmit={handleSubmit}
@@ -341,7 +456,9 @@ export function BeanLogWorkbench({
         >
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-espresso">
-              새 원두 테이스팅 노트 작성
+              {editingLogId
+                ? pick("원두 테이스팅 노트 수정", "Edit Bean Tasting Note")
+                : pick("새 원두 테이스팅 노트 작성", "New Bean Tasting Note")}
             </h2>
             {isDemoMode && (
               <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-900">
@@ -353,35 +470,41 @@ export function BeanLogWorkbench({
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                원두 이름 *
+                {pick("원두 이름 *", "Bean Name *")}
               </label>
               <input
                 type="text"
                 required
                 value={beanName}
                 onChange={(e) => setBeanName(e.target.value)}
-                placeholder="예: Gedeb Worka Sakaro Washed"
+                placeholder={pick(
+                  "예: Gedeb Worka Sakaro Washed",
+                  "e.g. Gedeb Worka Sakaro Washed"
+                )}
                 className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2 text-sm outline-none focus:border-caramel"
               />
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                로스터리 *
+                {pick("로스터리 *", "Roastery *")}
               </label>
               <input
                 type="text"
                 required
                 value={roasterName}
                 onChange={(e) => setRoasterName(e.target.value)}
-                placeholder="예: La Cabra / 프릳츠"
+                placeholder={pick("예: La Cabra / 프릳츠", "e.g. La Cabra / Fritz")}
                 className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2 text-sm outline-none focus:border-caramel"
               />
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                원두 산지 (전 세계 원두 지도 연동) *
+                {pick(
+                  "원두 산지 (전 세계 원두 지도 연동) *",
+                  "Origin (Linked to Global Bean Map) *"
+                )}
               </label>
               <select
                 value={originId}
@@ -390,8 +513,9 @@ export function BeanLogWorkbench({
               >
                 {origins.map((origin) => (
                   <option key={origin.id} value={origin.id}>
-                    {origin.country_name_ko} · {origin.region_name_ko} (
-                    {origin.region_name})
+                    {locale === "en"
+                      ? `${origin.country_name} · ${origin.region_name}`
+                      : `${origin.country_name_ko} · ${origin.region_name_ko} (${origin.region_name})`}
                   </option>
                 ))}
               </select>
@@ -399,49 +523,45 @@ export function BeanLogWorkbench({
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                가공 방식
+                {pick("가공 방식", "Process")}
               </label>
               <select
                 value={process}
                 onChange={(e) => setProcess(e.target.value as ProcessMethod)}
                 className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2 text-sm outline-none focus:border-caramel"
               >
-                {(
-                  Object.entries(PROCESS_METHOD_LABELS) as Array<
-                    [ProcessMethod, string]
-                  >
-                ).map(([val, label]) => (
-                  <option key={val} value={val}>
-                    {label}
-                  </option>
-                ))}
+                {(Object.keys(PROCESS_METHOD_LABELS) as ProcessMethod[]).map(
+                  (val) => (
+                    <option key={val} value={val}>
+                      {getProcessLabel(val, locale)}
+                    </option>
+                  )
+                )}
               </select>
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                배전도
+                {pick("배전도", "Roast Level")}
               </label>
               <select
                 value={roastLevel}
                 onChange={(e) => setRoastLevel(e.target.value as RoastLevel)}
                 className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2 text-sm outline-none focus:border-caramel"
               >
-                {(
-                  Object.entries(ROAST_LEVEL_LABELS) as Array<
-                    [RoastLevel, string]
-                  >
-                ).map(([val, label]) => (
-                  <option key={val} value={val}>
-                    {label}
-                  </option>
-                ))}
+                {(Object.keys(ROAST_LEVEL_LABELS) as RoastLevel[]).map(
+                  (val) => (
+                    <option key={val} value={val}>
+                      {getRoastLabel(val, locale)}
+                    </option>
+                  )
+                )}
               </select>
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                추출 방식 / 품종
+                {pick("추출 방식 / 품종", "Brew Method / Variety")}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <select
@@ -449,21 +569,19 @@ export function BeanLogWorkbench({
                   onChange={(e) => setBrewMethod(e.target.value as BrewMethod)}
                   className="rounded-xl border border-border-subtle bg-background px-2.5 py-2 text-xs outline-none focus:border-caramel"
                 >
-                  {(
-                    Object.entries(BREW_METHOD_LABELS) as Array<
-                      [BrewMethod, string]
-                    >
-                  ).map(([val, label]) => (
-                    <option key={val} value={val}>
-                      {label}
-                    </option>
-                  ))}
+                  {(Object.keys(BREW_METHOD_LABELS) as BrewMethod[]).map(
+                    (val) => (
+                      <option key={val} value={val}>
+                        {getBrewMethodLabel(val, locale)}
+                      </option>
+                    )
+                  )}
                 </select>
                 <input
                   type="text"
                   value={variety}
                   onChange={(e) => setVariety(e.target.value)}
-                  placeholder="품종 (Geisha 등)"
+                  placeholder={pick("품종 (Geisha 등)", "Variety (Geisha...)")}
                   className="rounded-xl border border-border-subtle bg-background px-2.5 py-2 text-xs outline-none focus:border-caramel"
                 />
               </div>
@@ -471,7 +589,10 @@ export function BeanLogWorkbench({
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                로스팅 날짜 (디개싱 자동 계산)
+                {pick(
+                  "로스팅 날짜 (디개싱 자동 계산)",
+                  "Roast Date (Auto Degassing)"
+                )}
               </label>
               <input
                 type="date"
@@ -483,7 +604,7 @@ export function BeanLogWorkbench({
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                보관함 상태
+                {pick("보관함 상태", "Inventory Status")}
               </label>
               <select
                 value={inventoryStatus}
@@ -504,7 +625,7 @@ export function BeanLogWorkbench({
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                보유 / 남은 용량 (g)
+                {pick("보유 / 남은 용량 (g)", "Remaining Weight (g)")}
               </label>
               <input
                 type="number"
@@ -512,7 +633,7 @@ export function BeanLogWorkbench({
                 max={5000}
                 value={remainingGrams}
                 onChange={(e) => setRemainingGrams(e.target.value)}
-                placeholder="예: 200"
+                placeholder={pick("예: 200", "e.g. 200")}
                 className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2 text-sm outline-none focus:border-caramel"
               />
             </div>
@@ -521,7 +642,7 @@ export function BeanLogWorkbench({
           {/* Flavor Note Picker */}
           <div className="space-y-2">
             <label className="block text-xs font-semibold text-[#5f5248]">
-              향미 노트 선택 (최대 6개)
+              {pick("향미 노트 선택 (최대 6개)", "Flavor Notes (up to 6)")}
             </label>
             <div className="flex flex-wrap gap-1.5">
               {POPULAR_FLAVOR_NOTES.map((flavor) => {
@@ -537,7 +658,7 @@ export function BeanLogWorkbench({
                         : "border border-border-subtle bg-background text-[#5f5248] hover:bg-surface-muted"
                     }`}
                   >
-                    #{flavor}
+                    #{translateFlavorNote(flavor, locale)}
                   </button>
                 );
               })}
@@ -547,10 +668,10 @@ export function BeanLogWorkbench({
           {/* Taste Sliders */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {[
-              { label: "산미", value: acidity, setter: setAcidity },
-              { label: "단맛", value: sweetness, setter: setSweetness },
-              { label: "바디감", value: body, setter: setBody },
-              { label: "밸런스", value: balance, setter: setBalance },
+              { label: pick("산미", "Acidity"), value: acidity, setter: setAcidity },
+              { label: pick("단맛", "Sweetness"), value: sweetness, setter: setSweetness },
+              { label: pick("바디감", "Body"), value: body, setter: setBody },
+              { label: pick("밸런스", "Balance"), value: balance, setter: setBalance },
             ].map((axis) => (
               <div key={axis.label} className="space-y-1">
                 <div className="flex justify-between text-xs font-semibold text-[#5f5248]">
@@ -569,7 +690,7 @@ export function BeanLogWorkbench({
             ))}
             <div className="space-y-1">
               <div className="flex justify-between text-xs font-semibold text-[#5f5248]">
-                <span>총점</span>
+                <span>{pick("총점", "Rating")}</span>
                 <span className="text-caramel">★ {rating.toFixed(1)}</span>
               </div>
               <input
@@ -586,26 +707,32 @@ export function BeanLogWorkbench({
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-[#5f5248]">
-              원두 봉투 / 추출 사진 (선택 · 자동 WebP 압축)
+              {pick(
+                "원두 봉투 / 추출 사진 (선택 · 자동 WebP 압축)",
+                "Bean Bag / Brew Photo (Optional · Auto WebP)"
+              )}
             </label>
             <ImageUploader
               bucket="bean-photos"
               value={beanPhotos}
               onChange={setBeanPhotos}
               maxFiles={1}
-              label="원두 사진 추가"
+              label={pick("원두 사진 추가", "Add Bean Photo")}
             />
           </div>
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-              테이스팅 메모
+              {pick("테이스팅 메모", "Tasting Notes")}
             </label>
             <textarea
               rows={2}
               value={memo}
               onChange={(e) => setMemo(e.target.value)}
-              placeholder="분쇄도, 물 온도, 식었을 때의 향미 변화 등을 자유롭게 남겨보세요."
+              placeholder={pick(
+                "분쇄도, 물 온도, 식었을 때의 향미 변화 등을 자유롭게 남겨보세요.",
+                "Record grind size, water temperature, and how the cup evolves as it cools."
+              )}
               className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2 text-sm outline-none focus:border-caramel"
             />
           </div>
@@ -617,17 +744,24 @@ export function BeanLogWorkbench({
           <div className="flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setShowForm(false)}
+              onClick={() => {
+                resetForm();
+                setShowForm(false);
+              }}
               className="rounded-xl border border-border-subtle px-4 py-2 text-xs font-semibold text-[#5f5248] hover:bg-surface-muted"
             >
-              취소
+              {pick("취소", "Cancel")}
             </button>
             <button
               type="submit"
               disabled={submitting}
               className="rounded-xl bg-espresso px-5 py-2 text-xs font-semibold text-amber-50 hover:bg-espresso/90 disabled:opacity-60"
             >
-              {submitting ? "저장 중..." : "테이스팅 노트 저장"}
+              {submitting
+                ? pick("저장 중...", "Saving...")
+                : editingLogId
+                  ? pick("수정 저장", "Save Changes")
+                  : pick("테이스팅 노트 저장", "Save Bean Log")}
             </button>
           </div>
         </form>
@@ -706,7 +840,8 @@ export function BeanLogWorkbench({
 
       {/* Bean Cards Grid */}
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-        {filteredLogs.map((log) => {
+        {filteredLogs.map((rawLog) => {
+          const log = localizeSampleBeanLog(rawLog, locale);
           const degas = getDegassingBadgeText(
             log.roasted_at,
             log.inventory_status,
@@ -781,7 +916,7 @@ export function BeanLogWorkbench({
                         }
                         className="rounded-full border border-border-subtle bg-background px-2 py-0.5 text-[10px] font-semibold text-[#6e6056] hover:bg-surface-muted"
                       >
-                        소진
+                        {pick("소진", "Finish")}
                       </button>
                     </>
                   )}
@@ -826,7 +961,7 @@ export function BeanLogWorkbench({
                     className="inline-flex items-center gap-1 rounded-full bg-surface-muted px-2.5 py-0.5 text-[11px] font-medium text-espresso"
                   >
                     <Sparkles className="h-2.5 w-2.5 text-caramel" />
-                    {note}
+                    {translateFlavorNote(note, locale)}
                   </span>
                 ))}
               </div>
@@ -865,22 +1000,40 @@ export function BeanLogWorkbench({
 
             <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-[#8a7c71]">
               <span>
-                {log.author_name} · {getBrewMethodLabel(log.brew_method, locale)}
+                <Link
+                  href={`/users/${log.user_id}`}
+                  className="font-semibold text-espresso hover:text-caramel hover:underline"
+                >
+                  {log.author_name}
+                </Link>{" "}
+                · {getBrewMethodLabel(log.brew_method, locale)}
               </span>
               <div className="flex items-center gap-2">
                 <span>{log.tasted_at}</span>
                 {!isOwner && (
                   <ReportButton targetType="bean_log" targetId={log.id} label="" />
                 )}
-                {user && log.user_id === user.id && (
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(log.id)}
-                    aria-label="기록 삭제"
-                    className="text-[#8a7c71] hover:text-red-600"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                {isOwner && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleStartEdit(log)}
+                      aria-label={pick("기록 수정", "Edit bean log")}
+                      title={pick("수정", "Edit")}
+                      className="text-[#8a7c71] hover:text-espresso"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(log.id)}
+                      aria-label={pick("기록 삭제", "Delete bean log")}
+                      title={pick("삭제", "Delete")}
+                      className="text-[#8a7c71] hover:text-red-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </>
                 )}
               </div>
             </div>

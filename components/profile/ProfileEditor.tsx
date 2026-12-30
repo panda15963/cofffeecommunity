@@ -211,14 +211,14 @@ export function ProfileEditor({
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                  프로필 사진
+                  {pick("프로필 사진", "Profile Photo")}
                 </label>
                 <ImageUploader
                   bucket="avatars"
                   value={avatarUrls}
                   onChange={setAvatarUrls}
                   maxFiles={1}
-                  label="아바타 변경"
+                  label={pick("아바타 변경", "Change Avatar")}
                   compact
                 />
               </div>
@@ -226,7 +226,7 @@ export function ProfileEditor({
               <div className="space-y-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                    닉네임 *
+                    {pick("닉네임 *", "Display Name *")}
                   </label>
                   <input
                     type="text"
@@ -238,7 +238,7 @@ export function ProfileEditor({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                    아이디 (@username) *
+                    {pick("아이디 (@username) *", "Username (@handle) *")}
                   </label>
                   <input
                     type="text"
@@ -253,13 +253,16 @@ export function ProfileEditor({
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#5f5248]">
-                한 줄 소개
+                {pick("한 줄 소개", "Bio")}
               </label>
               <input
                 type="text"
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="좋아하는 원두 스타일이나 추출 방식을 소개해 보세요."
+                placeholder={pick(
+                  "좋아하는 원두 스타일이나 추출 방식을 소개해 보세요.",
+                  "Share your favorite origins or brewing style."
+                )}
                 className="w-full rounded-xl border border-border-subtle bg-surface px-3 py-2 text-xs outline-none focus:border-caramel"
               />
             </div>
@@ -267,7 +270,8 @@ export function ProfileEditor({
             {/* Gear Editor */}
             <div className="space-y-2.5">
               <label className="block text-xs font-semibold text-[#5f5248]">
-                내 홈카페 장비 선반 ({gearList.length}/20)
+                {pick("내 홈카페 장비 선반", "My Home Cafe Gear Shelf")} (
+                {gearList.length}/20)
               </label>
 
               <div className="flex flex-wrap gap-1.5">
@@ -300,7 +304,10 @@ export function ProfileEditor({
                       handleAddCustomGear();
                     }
                   }}
-                  placeholder="장비 직접 입력 (예: Breville Barista Express)"
+                  placeholder={pick(
+                    "장비 직접 입력 (예: Breville Barista Express)",
+                    "Add custom gear (e.g. Breville Barista Express)"
+                  )}
                   className="flex-1 rounded-xl border border-border-subtle bg-surface px-3 py-2 text-xs outline-none focus:border-caramel"
                 />
                 <button
@@ -309,7 +316,7 @@ export function ProfileEditor({
                   className="inline-flex items-center gap-1 rounded-xl border border-border-subtle bg-surface px-3 py-2 text-xs font-semibold text-espresso hover:bg-surface-muted"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  추가
+                  {pick("추가", "Add")}
                 </button>
               </div>
 
@@ -335,14 +342,16 @@ export function ProfileEditor({
                 onClick={() => setEditing(false)}
                 className="rounded-xl border border-border-subtle bg-surface px-4 py-2 text-xs font-semibold text-[#5f5248]"
               >
-                취소
+                {pick("취소", "Cancel")}
               </button>
               <button
                 type="submit"
                 disabled={saving}
                 className="rounded-xl bg-espresso px-5 py-2 text-xs font-semibold text-amber-50 hover:bg-espresso/90 disabled:opacity-60"
               >
-                {saving ? "저장 중..." : "변경 사항 저장"}
+                {saving
+                  ? pick("저장 중...", "Saving...")
+                  : pick("변경 사항 저장", "Save Changes")}
               </button>
             </div>
           </form>
@@ -376,7 +385,10 @@ export function ProfileEditor({
           </div>
           {profile.gear_list.length === 0 ? (
             <p className="rounded-xl bg-background p-3 text-xs text-[#7c6d63]">
-              아직 등록된 장비가 없습니다. 편집 버튼을 눌러 사용 중인 드리퍼·그라인더를 추가해 보세요.
+              {pick(
+                "아직 등록된 장비가 없습니다. 편집 버튼을 눌러 사용 중인 드리퍼·그라인더를 추가해 보세요.",
+                "No gear added yet. Click Edit to add your drippers, grinders, and espresso setup."
+              )}
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">

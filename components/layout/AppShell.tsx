@@ -10,7 +10,6 @@ import {
   LogOut,
   MapPin,
   Moon,
-  Plus,
   ShieldCheck,
   Sun,
   User,
@@ -43,9 +42,15 @@ interface AppShellProps {
   initialLocale?: Locale;
   initialTheme?: ThemeMode;
   isAdmin?: boolean;
+  profileDisplayName?: string | null;
 }
 
-function AppShellInner({ children, isDemoMode, isAdmin }: AppShellProps) {
+function AppShellInner({
+  children,
+  isDemoMode,
+  isAdmin,
+  profileDisplayName,
+}: AppShellProps) {
   const pathname = usePathname();
   const { user, openLoginModal, signOut } = useLoginModal();
   const { locale, setLocale, pick } = useLocale();
@@ -57,6 +62,7 @@ function AppShellInner({ children, isDemoMode, isAdmin }: AppShellProps) {
   };
 
   const userLabel =
+    profileDisplayName ||
     (user?.user_metadata?.full_name as string | undefined) ||
     (user?.user_metadata?.name as string | undefined) ||
     user?.email?.split("@")[0] ||
@@ -66,16 +72,16 @@ function AppShellInner({ children, isDemoMode, isAdmin }: AppShellProps) {
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       {/* Top Navigation */}
       <header className="sticky top-0 z-40 border-b border-border-subtle bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-espresso text-amber-50 shadow-sm transition-transform group-hover:scale-105">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+          <Link href="/" className="flex items-center gap-2 group shrink-0">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-espresso text-amber-50 shadow-sm transition-transform group-hover:scale-105">
               <Coffee className="h-5 w-5" />
             </span>
             <div className="flex flex-col leading-tight">
-              <span className="text-base font-bold tracking-tight text-espresso">
+              <span className="whitespace-nowrap text-base font-bold tracking-tight text-espresso">
                 BrewAtlas
               </span>
-              <span className="text-[11px] font-medium text-[#7c6d63]">
+              <span className="hidden 2xl:block whitespace-nowrap text-[11px] font-medium text-[#7c6d63]">
                 Global Coffee Community
               </span>
             </div>
@@ -84,7 +90,7 @@ function AppShellInner({ children, isDemoMode, isAdmin }: AppShellProps) {
           {/* Desktop 5-Tab Navigation */}
           <nav
             aria-label={pick("주요 메뉴", "Main Navigation")}
-            className="hidden md:flex items-center gap-1 rounded-full border border-border-subtle bg-surface p-1 shadow-xs"
+            className="hidden lg:flex shrink-0 items-center gap-1 rounded-full border border-border-subtle bg-surface p-1 shadow-xs"
           >
             {NAV_ITEMS.map(({ href, labelKo, labelEn, icon: Icon }) => {
               const active = isActive(href);
@@ -92,21 +98,21 @@ function AppShellInner({ children, isDemoMode, isAdmin }: AppShellProps) {
                 <Link
                   key={href}
                   href={href}
-                  className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                  className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 xl:px-3.5 py-1.5 text-xs xl:text-sm font-medium transition-colors ${
                     active
                       ? "bg-espresso text-amber-50 shadow-xs"
                       : "text-[#5f5248] hover:bg-surface-muted hover:text-espresso"
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-4 w-4 shrink-0" />
                   <span>{pick(labelKo, labelEn)}</span>
                 </Link>
               );
             })}
           </nav>
 
-          {/* Right Actions: Install + Theme + KO/EN Switcher + Log Bean + Auth */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Right Actions: Install + Theme + KR/EN Switcher + Auth */}
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5">
             <InstallAppButton />
 
             {/* Light / Dark Mode Switcher */}
@@ -123,7 +129,7 @@ function AppShellInner({ children, isDemoMode, isAdmin }: AppShellProps) {
                   ? pick("라이트 모드로 전환", "Switch to Light Mode")
                   : pick("다크 모드로 전환", "Switch to Dark Mode")
               }
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-surface text-espresso shadow-xs transition hover:bg-surface-muted"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-surface text-espresso shadow-xs transition hover:bg-surface-muted"
             >
               {isDark ? (
                 <Sun className="h-4 w-4 text-amber-400" />
@@ -132,27 +138,29 @@ function AppShellInner({ children, isDemoMode, isAdmin }: AppShellProps) {
               )}
             </button>
 
-            {/* KO / EN Language Switcher */}
+            {/* KR / EN Language Switcher */}
             <div
               role="group"
               aria-label={pick("언어 선택", "Language switcher")}
-              className="inline-flex items-center rounded-full border border-border-subtle bg-surface p-0.5 text-[11px] font-bold shadow-xs"
+              className="inline-flex shrink-0 items-center rounded-full border border-border-subtle bg-surface p-0.5 text-[11px] font-bold shadow-xs"
             >
               <button
                 type="button"
                 onClick={() => setLocale("ko")}
-                className={`rounded-full px-2.5 py-1 transition ${
+                aria-label="KR"
+                className={`whitespace-nowrap rounded-full px-2 py-1 transition ${
                   locale === "ko"
                     ? "bg-espresso text-amber-50"
                     : "text-[#6e6056] hover:text-espresso"
                 }`}
               >
-                한국어
+                KR
               </button>
               <button
                 type="button"
                 onClick={() => setLocale("en")}
-                className={`rounded-full px-2.5 py-1 transition ${
+                aria-label="EN"
+                className={`whitespace-nowrap rounded-full px-2 py-1 transition ${
                   locale === "en"
                     ? "bg-espresso text-amber-50"
                     : "text-[#6e6056] hover:text-espresso"
@@ -162,24 +170,17 @@ function AppShellInner({ children, isDemoMode, isAdmin }: AppShellProps) {
               </button>
             </div>
 
-            <Link
-              href="/beans#new-log"
-              className="hidden lg:inline-flex items-center gap-1.5 rounded-full bg-caramel px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#9c4c13]"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {pick("원두 기록", "Log Bean")}
-            </Link>
-
             {user ? (
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 {isAdmin && (
                   <Link
                     href="/admin"
                     title={pick("관리자 콘솔", "Admin Console")}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-bold text-amber-800 transition hover:bg-amber-500/25"
+                    aria-label={pick("관리자 콘솔", "Admin Console")}
+                    className="inline-flex h-8 w-8 2xl:w-auto 2xl:px-2.5 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-amber-500/40 bg-amber-500/15 text-[11px] font-bold text-amber-800 transition hover:bg-amber-500/25"
                   >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    <span className="hidden lg:inline">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                    <span className="hidden 2xl:inline">
                       {pick("관리자", "Admin")}
                     </span>
                   </Link>
@@ -187,12 +188,13 @@ function AppShellInner({ children, isDemoMode, isAdmin }: AppShellProps) {
                 <NotificationBell />
                 <Link
                   href="/profile"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-xs font-semibold text-espresso hover:bg-surface-muted"
+                  title={userLabel}
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-1.5 sm:px-2.5 text-xs font-semibold text-espresso hover:bg-surface-muted"
                 >
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-espresso text-[10px] text-amber-50">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-espresso text-[10px] text-amber-50">
                     {userLabel.slice(0, 1).toUpperCase()}
                   </span>
-                  <span className="hidden sm:inline max-w-[90px] truncate">
+                  <span className="hidden sm:inline-block max-w-[72px] xl:max-w-[90px] truncate align-middle">
                     {userLabel}
                   </span>
                 </Link>
@@ -201,7 +203,7 @@ function AppShellInner({ children, isDemoMode, isAdmin }: AppShellProps) {
                   onClick={signOut}
                   title={pick("로그아웃", "Sign Out")}
                   aria-label={pick("로그아웃", "Sign Out")}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-surface text-[#6e6056] transition hover:bg-surface-muted hover:text-espresso"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-surface text-[#6e6056] transition hover:bg-surface-muted hover:text-espresso"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                 </button>
@@ -210,7 +212,7 @@ function AppShellInner({ children, isDemoMode, isAdmin }: AppShellProps) {
               <button
                 type="button"
                 onClick={openLoginModal}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3.5 py-2 text-xs font-semibold text-espresso transition hover:bg-surface-muted"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border-subtle bg-surface px-3.5 text-xs font-semibold text-espresso transition hover:bg-surface-muted"
               >
                 {pick("로그인", "Sign In")}
               </button>
@@ -235,10 +237,10 @@ function AppShellInner({ children, isDemoMode, isAdmin }: AppShellProps) {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 pb-6 md:pb-8">{children}</main>
+      <main className="flex-1 pb-6 lg:pb-8">{children}</main>
 
       {/* Footer (Terms, Privacy, Contact) */}
-      <footer className="border-t border-border-subtle bg-surface/60 pb-20 md:pb-0">
+      <footer className="border-t border-border-subtle bg-surface/60 pb-20 lg:pb-0">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 py-4 text-xs text-[#7c6d63]">
           <div className="flex items-center gap-2">
             <span className="font-bold text-espresso">BrewAtlas</span>
@@ -270,10 +272,10 @@ function AppShellInner({ children, isDemoMode, isAdmin }: AppShellProps) {
         </div>
       </footer>
 
-      {/* Mobile Bottom 5-Tab Bar (App-like UX) */}
+      {/* Mobile / Tablet Bottom 5-Tab Bar (App-like UX) */}
       <nav
         aria-label={pick("모바일 하단 메뉴", "Mobile Bottom Navigation")}
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-surface/95 backdrop-blur-md md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-surface/95 backdrop-blur-md lg:hidden"
       >
         <div className="grid grid-cols-5">
           {NAV_ITEMS.map(({ href, labelKo, labelEn, icon: Icon }) => {
@@ -303,12 +305,17 @@ export function AppShell({
   initialLocale = "ko",
   initialTheme = "light",
   isAdmin = false,
+  profileDisplayName = null,
 }: AppShellProps) {
   return (
     <ThemeProvider initialTheme={initialTheme}>
       <LocaleProvider initialLocale={initialLocale}>
         <LoginModalProvider isConfigured={!isDemoMode}>
-          <AppShellInner isDemoMode={isDemoMode} isAdmin={isAdmin}>
+          <AppShellInner
+            isDemoMode={isDemoMode}
+            isAdmin={isAdmin}
+            profileDisplayName={profileDisplayName}
+          >
             {children}
           </AppShellInner>
         </LoginModalProvider>

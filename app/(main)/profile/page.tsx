@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BookOpen, Coffee, Globe2, MapPin } from "lucide-react";
 import { CafeCollectionsPanel } from "@/components/profile/CafeCollectionsPanel";
+import { LinkedAccountsCard } from "@/components/profile/LinkedAccountsCard";
 import { ProfileEditor } from "@/components/profile/ProfileEditor";
 import { TasteAnalyticsCard } from "@/components/profile/TasteAnalyticsCard";
 import { CountryFlag } from "@/components/ui/CountryFlag";
@@ -76,7 +77,7 @@ async function ProfileContent() {
     profileRes?.data?.display_name ??
     (user?.user_metadata?.full_name as string | undefined) ??
     user?.email?.split("@")[0] ??
-    "민수 브루어 (프리뷰)";
+    (isEn ? "Minsu Brewer (Preview)" : "민수 브루어 (프리뷰)");
 
   const username =
     profileRes?.data?.username ?? user?.email?.split("@")[0] ?? "minsu_brew";
@@ -84,8 +85,12 @@ async function ProfileContent() {
   const bio =
     profileRes?.data?.bio ||
     (user
-      ? "전 세계 원두와 카페, 나만의 홈카페 레시피를 기록하고 있습니다."
-      : "로그인하면 나만의 원두 여권과 홈카페 장비가 Supabase 계정에 저장됩니다.");
+      ? isEn
+        ? "Exploring global specialty coffee origins, cafes, and home-brewing recipes."
+        : "전 세계 원두와 카페, 나만의 홈카페 레시피를 기록하고 있습니다."
+      : isEn
+        ? "Sign in to save your coffee origin passport and home cafe gear."
+        : "로그인하면 나만의 원두 여권과 홈카페 장비가 Supabase 계정에 저장됩니다.");
 
   const avatarUrl =
     profileRes?.data?.avatar_url ??
@@ -171,8 +176,9 @@ async function ProfileContent() {
       </div>
       {conqueredCountries.length === 0 ? (
         <p className="rounded-xl bg-background p-3 text-xs text-[#7c6d63]">
-          아직 찍힌 스탬프가 없습니다. 원두 기록을 남기면 첫 번째 산지 스탬프가
-          찍힙니다!
+          {isEn
+            ? "No origin stamps yet. Log your first coffee bean to earn your first stamp!"
+            : "아직 찍힌 스탬프가 없습니다. 원두 기록을 남기면 첫 번째 산지 스탬프가 찍힙니다!"}
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">
@@ -212,6 +218,11 @@ async function ProfileContent() {
       />
 
       <CafeCollectionsPanel initialCollections={userCollections} />
+
+      <LinkedAccountsCard
+        isSignedIn={Boolean(user)}
+        userEmail={user?.email ?? null}
+      />
     </div>
   );
 }

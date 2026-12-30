@@ -29,7 +29,7 @@ import type {
   WorldCountryItem,
 } from "@/lib/domain/world-locations";
 import { useLocale } from "@/lib/i18n/LocaleContext";
-import { CONTINENT_I18N } from "@/lib/i18n/translations";
+import { CONTINENT_I18N, translateCafeTag } from "@/lib/i18n/translations";
 import { CafeDetailPanel } from "./CafeDetailPanel";
 import {
   GoogleCafeMapCanvas,
@@ -164,7 +164,7 @@ export function CafeWorldMap({
 }: CafeWorldMapProps) {
   const useGoogleMaps = Boolean(googleMapsApiKey);
   const { openLoginModal } = useLoginModal();
-  const { isEn, pick } = useLocale();
+  const { locale, isEn, pick } = useLocale();
 
   // Strict 3-step selection state: Continent -> Country -> City
   const [selectedContinent, setSelectedContinent] =
@@ -1122,8 +1122,10 @@ export function CafeWorldMap({
             </div>
             {selectedContinent && (
               <span className="text-[11px] font-semibold text-emerald-700">
-                선택됨: {selectedContinent} ({continentCounts[selectedContinent]}
-                개국)
+                {pick(
+                  `선택됨: ${selectedContinent} (${continentCounts[selectedContinent]}개국)`,
+                  `Selected: ${CONTINENT_I18N[selectedContinent].en} (${continentCounts[selectedContinent]} countries)`
+                )}
               </span>
             )}
           </div>
@@ -1198,8 +1200,12 @@ export function CafeWorldMap({
                 <span>{pick("2단계 · 국가 선택", "Step 2 · Select Country")}</span>
                 {selectedContinent && (
                   <span className="font-normal text-[#7c6d63]">
-                    ({selectedContinent} 전체{" "}
-                    {continentCounts[selectedContinent]}개국)
+                    (
+                    {pick(
+                      `${selectedContinent} 전체 ${continentCounts[selectedContinent]}개국`,
+                      `All ${continentCounts[selectedContinent]} in ${CONTINENT_I18N[selectedContinent].en}`
+                    )}
+                    )
                   </span>
                 )}
               </h2>
@@ -1212,14 +1218,17 @@ export function CafeWorldMap({
                   type="text"
                   value={countrySearch}
                   onChange={(e) => setCountrySearch(e.target.value)}
-                  placeholder={`${selectedContinent} 국가 검색 (한글/영문)...`}
+                  placeholder={pick(
+                    `${selectedContinent} 국가 검색 (한글/영문)...`,
+                    `Search countries in ${CONTINENT_I18N[selectedContinent].en}...`
+                  )}
                   className="w-full rounded-full border border-border-subtle bg-background py-1.5 pl-8 pr-7 text-xs outline-none focus:border-caramel"
                 />
                 {countrySearch && (
                   <button
                     type="button"
                     onClick={() => setCountrySearch("")}
-                    aria-label="국가 검색어 지우기"
+                    aria-label={pick("국가 검색어 지우기", "Clear country search")}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8a7c71] hover:text-espresso"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -1231,11 +1240,17 @@ export function CafeWorldMap({
 
           {!selectedContinent ? (
             <div className="rounded-2xl border border-dashed border-border-subtle bg-surface-muted/40 px-4 py-3 text-xs text-[#8a7c71]">
-              먼저 1단계에서 탐색할 대륙을 선택해 주세요.
+              {pick(
+                "먼저 1단계에서 탐색할 대륙을 선택해 주세요.",
+                "Select a continent in Step 1 first."
+              )}
             </div>
           ) : countriesInContinent.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border-subtle bg-surface-muted/40 px-4 py-3 text-xs text-[#8a7c71]">
-              &quot;{countrySearch}&quot;에 해당하는 국가를 찾지 못했습니다.
+              {pick(
+                `"${countrySearch}"에 해당하는 국가를 찾지 못했습니다.`,
+                `No countries found matching "${countrySearch}".`
+              )}
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-1.5 max-h-48 overflow-y-auto pr-1">
@@ -1293,13 +1308,16 @@ export function CafeWorldMap({
                     <span>(</span>
                     <CountryFlag
                       code={selectedCountry.code}
-                      name={selectedCountry.nameKo}
+                      name={isEn ? selectedCountry.nameEn : selectedCountry.nameKo}
                       size="xs"
                     />
                     <span>
-                      {selectedCountry.nameKo}
+                      {isEn ? selectedCountry.nameEn : selectedCountry.nameKo}
                       {totalCitiesInCountry > 0
-                        ? ` · 총 ${totalCitiesInCountry.toLocaleString()}개 도시`
+                        ? pick(
+                            ` · 총 ${totalCitiesInCountry.toLocaleString()}개 도시`,
+                            ` · ${totalCitiesInCountry.toLocaleString()} cities`
+                          )
                         : ""}
                       )
                     </span>
@@ -1315,14 +1333,17 @@ export function CafeWorldMap({
                   type="text"
                   value={citySearch}
                   onChange={(e) => handleCitySearchChange(e.target.value)}
-                  placeholder={`${selectedCountry.nameKo} 도시 검색...`}
+                  placeholder={pick(
+                    `${selectedCountry.nameKo} 도시 검색...`,
+                    `Search cities in ${selectedCountry.nameEn}...`
+                  )}
                   className="w-full rounded-full border border-border-subtle bg-background py-1.5 pl-8 pr-7 text-xs outline-none focus:border-caramel"
                 />
                 {citySearch && (
                   <button
                     type="button"
                     onClick={() => handleCitySearchChange("")}
-                    aria-label="도시 검색어 지우기"
+                    aria-label={pick("도시 검색어 지우기", "Clear city search")}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8a7c71] hover:text-espresso"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -1335,25 +1356,36 @@ export function CafeWorldMap({
           {!selectedCountry ? (
             <div className="rounded-2xl border border-dashed border-border-subtle bg-surface-muted/40 px-4 py-3 text-xs text-[#8a7c71]">
               {selectedContinent
-                ? "2단계에서 국가를 선택하면 해당 국가의 도시 목록이 불러와집니다."
-                : "1단계(대륙)와 2단계(국가)를 순서대로 선택해 주세요."}
+                ? pick(
+                    "2단계에서 국가를 선택하면 해당 국가의 도시 목록이 불러와집니다.",
+                    "Select a country in Step 2 to load its cities."
+                  )
+                : pick(
+                    "1단계(대륙)와 2단계(국가)를 순서대로 선택해 주세요.",
+                    "Choose Step 1 (Continent) and Step 2 (Country) first."
+                  )}
             </div>
           ) : isLoadingCities ? (
             <div className="flex items-center gap-2 rounded-2xl border border-border-subtle bg-surface-muted/40 px-4 py-3 text-xs text-[#7c6d63]">
               <Loader2 className="h-4 w-4 animate-spin text-caramel" />
               <CountryFlag
                 code={selectedCountry.code}
-                name={selectedCountry.nameKo}
+                name={isEn ? selectedCountry.nameEn : selectedCountry.nameKo}
                 size="xs"
               />
               <span>
-                {selectedCountry.nameKo}의 도시 목록을 불러오는 중...
+                {pick(
+                  `${selectedCountry.nameKo}의 도시 목록을 불러오는 중...`,
+                  `Loading cities in ${selectedCountry.nameEn}...`
+                )}
               </span>
             </div>
           ) : citiesForCountry.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border-subtle bg-surface-muted/40 px-4 py-3 text-xs text-[#8a7c71]">
-              &quot;{citySearch}&quot;에 해당하는 도시를 찾지 못했습니다. 영문
-              도시명으로도 검색해 보세요.
+              {pick(
+                `"${citySearch}"에 해당하는 도시를 찾지 못했습니다. 영문 도시명으로도 검색해 보세요.`,
+                `No cities found matching "${citySearch}".`
+              )}
             </div>
           ) : (
             <div className="space-y-2">
@@ -1381,9 +1413,10 @@ export function CafeWorldMap({
               </div>
               {!citySearch && totalCitiesInCountry > citiesForCountry.length && (
                 <p className="text-[11px] text-[#8a7c71]">
-                  주요 도시 {citiesForCountry.length}곳을 먼저 표시했습니다.
-                  전체 {totalCitiesInCountry.toLocaleString()}개 도시 중 다른
-                  지역은 위 검색창에서 바로 찾을 수 있습니다.
+                  {pick(
+                    `주요 도시 ${citiesForCountry.length}곳을 먼저 표시했습니다. 전체 ${totalCitiesInCountry.toLocaleString()}개 도시 중 다른 지역은 위 검색창에서 바로 찾을 수 있습니다.`,
+                    `Showing ${citiesForCountry.length} major cities first. Use the search box above to find any of the ${totalCitiesInCountry.toLocaleString()} cities.`
+                  )}
                 </p>
               )}
             </div>
@@ -1517,7 +1550,10 @@ export function CafeWorldMap({
               <RefreshCw
                 className={`h-3 w-3 ${isLoadingLive ? "animate-spin" : ""}`}
               />
-              {selectedCity.nameKo} 다시 불러오기
+              {pick(
+                `${selectedCity.nameKo} 다시 불러오기`,
+                `Reload ${selectedCity.nameEn}`
+              )}
             </button>
           </div>
 
@@ -1533,7 +1569,7 @@ export function CafeWorldMap({
               }`}
             >
               <Store className="h-3.5 w-3.5" />
-              로스터리만
+              {pick("로스터리만", "Roasteries Only")}
             </button>
             {CAFE_FILTER_TAGS.slice(0, 5).map((tag) => {
               const active = activeTag === tag;
@@ -1548,7 +1584,7 @@ export function CafeWorldMap({
                       : "border border-border-subtle bg-surface text-[#5f5248] hover:bg-surface-muted"
                   }`}
                 >
-                  #{tag}
+                  #{translateCafeTag(tag, locale)}
                 </button>
               );
             })}
@@ -1562,22 +1598,28 @@ export function CafeWorldMap({
             >
               <div>
                 <h2 className="flex items-center gap-1.5 text-sm font-bold text-espresso">
-                  <span>새 카페 핀 등록</span>
+                  <span>{pick("새 카페 핀 등록", "Add New Cafe Pin")}</span>
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#7c6d63]">
                     (
                     <CountryFlag
                       code={selectedCountry.code}
-                      name={selectedCountry.nameKo}
+                      name={isEn ? selectedCountry.nameEn : selectedCountry.nameKo}
                       size="xs"
                     />
-                    {selectedCity.nameKo})
+                    {isEn ? selectedCity.nameEn : selectedCity.nameKo})
                   </span>
                 </h2>
                 <p className="text-xs text-[#7c6d63]">
                   {useGoogleMaps
-                    ? "지도 위 Google Places 검색창에서 카페를 선택하거나 지도를 클릭하면 정보가 자동으로 채워집니다."
-                    : "아래 지도를 클릭하면 위도/경도가 자동으로 채워집니다."}{" "}
-                  (현재:{" "}
+                    ? pick(
+                        "지도 위 Google Places 검색창에서 카페를 선택하거나 지도를 클릭하면 정보가 자동으로 채워집니다.",
+                        "Pick a cafe from Google Places search or click the map to autofill coordinates."
+                      )
+                    : pick(
+                        "아래 지도를 클릭하면 위도/경도가 자동으로 채워집니다.",
+                        "Click the map below to set latitude & longitude."
+                      )}{" "}
+                  ({pick("현재", "Coords")}:{" "}
                   <span className="font-mono font-semibold text-caramel">
                     {pickedCoords.lat}, {pickedCoords.lng}
                   </span>
@@ -1725,13 +1767,13 @@ export function CafeWorldMap({
                 <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#8c4314] text-[9px] font-bold text-white">
                   99
                 </span>
-                클러스터
+                {pick("클러스터", "Cluster")}
                 <span className="ml-1 inline-flex h-3 w-3 rounded-full bg-espresso" />
-                로스터리
+                {pick("로스터리", "Roastery")}
                 <span className="ml-1 inline-flex h-3 w-3 rounded-full bg-caramel" />
-                커뮤니티 ({counts.community})
+                {pick("커뮤니티", "Community")} ({counts.community})
                 <span className="ml-1 inline-flex h-3 w-3 rounded-full bg-teal-700" />
-                실시간 ({counts.live})
+                {pick("실시간", "Live")} ({counts.live})
               </div>
             </div>
 
@@ -1755,15 +1797,21 @@ export function CafeWorldMap({
                     <span className="inline-flex items-center justify-center gap-1.5">
                       <CountryFlag
                         code={selectedCountry.code}
-                        name={selectedCountry.nameKo}
+                        name={isEn ? selectedCountry.nameEn : selectedCountry.nameKo}
                         size="xs"
                       />
                       <span>
-                        {selectedCity.nameKo}의 실시간 카페를 불러오는 중...
+                        {pick(
+                          `${selectedCity.nameKo}의 실시간 카페를 불러오는 중...`,
+                          `Loading live cafes in ${selectedCity.nameEn}...`
+                        )}
                       </span>
                     </span>
                   ) : (
-                    "조건에 맞는 카페가 없습니다. 다른 도시를 선택하거나 필터를 초기화해 보세요."
+                    pick(
+                      "조건에 맞는 카페가 없습니다. 다른 도시를 선택하거나 필터를 초기화해 보세요.",
+                      "No cafes matched. Try another city or reset filters."
+                    )
                   )}
                 </div>
               )}
@@ -1774,12 +1822,14 @@ export function CafeWorldMap({
                   <span className="inline-flex items-center gap-1.5">
                     <CountryFlag
                       code={selectedCountry.code}
-                      name={selectedCountry.nameKo}
+                      name={isEn ? selectedCountry.nameEn : selectedCountry.nameKo}
                       size="xs"
                     />
                     <span>
-                      {selectedCity.nameKo} 카페 목록 (
-                      {filteredCafes.length.toLocaleString()})
+                      {pick(
+                        `${selectedCity.nameKo} 카페 목록 (${filteredCafes.length.toLocaleString()})`,
+                        `${selectedCity.nameEn} Cafes (${filteredCafes.length.toLocaleString()})`
+                      )}
                     </span>
                   </span>
                   {isLoadingLive && (
@@ -1815,7 +1865,9 @@ export function CafeWorldMap({
                             <CountryFlag code={cafe.country_code} size="xs" />
                             <span className="truncate">
                               {cafe.city}
-                              {cafe.is_roastery ? " · 로스터리" : ""}
+                              {cafe.is_roastery
+                                ? pick(" · 로스터리", " · Roastery")
+                                : ""}
                             </span>
                           </div>
                         </div>

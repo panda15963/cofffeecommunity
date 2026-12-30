@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { io } from "next/cache";
 import { Suspense } from "react";
 import { BeanLogWorkbench } from "@/components/beans/BeanLogWorkbench";
 import { getBeanLogs, getCoffeeOrigins } from "@/lib/domain/queries";
@@ -18,6 +19,7 @@ interface BeansPageProps {
 }
 
 async function BeansContent({ searchParams }: BeansPageProps) {
+  await io();
   const [logsRes, originsRes, params] = await Promise.all([
     getBeanLogs(),
     getCoffeeOrigins(),

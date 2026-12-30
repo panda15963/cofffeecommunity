@@ -28,19 +28,32 @@ interface BrewTimerModalProps {
 function buildDefaultSteps(
   doseG: number,
   waterMl: number,
-  totalSec: number
+  totalSec: number,
+  isEn: boolean
 ): BrewStep[] {
   const bloom = Math.round(doseG * 2.4);
   const pour1 = Math.round(waterMl * 0.58);
   const pour2 = Math.round(waterMl * 0.85);
   return [
-    { at_sec: 0, pour_ml: bloom, note: "뜸들이기 (블루밍)" },
-    { at_sec: 40, pour_ml: pour1, note: "1차 추출 (중심에서 바깥으로)" },
-    { at_sec: 85, pour_ml: pour2, note: "2차 추출 (수위 유지)" },
+    {
+      at_sec: 0,
+      pour_ml: bloom,
+      note: isEn ? "Blooming" : "뜸들이기 (블루밍)",
+    },
+    {
+      at_sec: 40,
+      pour_ml: pour1,
+      note: isEn ? "1st Pour (center spiral)" : "1차 추출 (중심에서 바깥으로)",
+    },
+    {
+      at_sec: 85,
+      pour_ml: pour2,
+      note: isEn ? "2nd Pour (maintain water level)" : "2차 추출 (수위 유지)",
+    },
     {
       at_sec: Math.max(115, totalSec - 30),
       pour_ml: waterMl,
-      note: "마무리 푸어 & 드로우다운",
+      note: isEn ? "Final Pour & Drawdown" : "마무리 푸어 & 드로우다운",
     },
   ];
 }
@@ -76,7 +89,7 @@ export function BrewTimerModal({
   recipe,
   onClose,
 }: BrewTimerModalProps) {
-  const { locale, pick } = useLocale();
+  const { locale, isEn, pick } = useLocale();
   const baseDose = recipe.dose_g && recipe.dose_g > 0 ? recipe.dose_g : 15;
   const baseWater =
     recipe.water_ml && recipe.water_ml > 0 ? recipe.water_ml : baseDose * 16;
@@ -100,8 +113,8 @@ export function BrewTimerModal({
         pour_ml: Math.round(s.pour_ml * waterScale),
       }));
     }
-    return buildDefaultSteps(doseG, targetWaterMl, totalSec);
-  }, [doseG, recipe.steps, targetWaterMl, totalSec, waterScale]);
+    return buildDefaultSteps(doseG, targetWaterMl, totalSec, isEn);
+  }, [doseG, isEn, recipe.steps, targetWaterMl, totalSec, waterScale]);
 
   const activeStepIndex = useMemo(() => {
     let idx = 0;
@@ -163,7 +176,11 @@ export function BrewTimerModal({
             <button
               type="button"
               onClick={() => setSoundOn((v) => !v)}
-              title={soundOn ? "단계 알림음 끄기" : "단계 알림음 켜기"}
+              title={
+                soundOn
+                  ? pick("단계 알림음 끄기", "Mute step chime")
+                  : pick("단계 알림음 켜기", "Enable step chime")
+              }
               className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-amber-100 hover:bg-white/25"
             >
               {soundOn ? (
@@ -282,8 +299,8 @@ export function BrewTimerModal({
 
             {nextStep && isRunning && (
               <p className="text-[11px] font-medium text-origin">
-                다음 단계 ({formatSeconds(nextStep.at_sec)}): {nextStep.note} →{" "}
-                {nextStep.pour_ml}ml
+                {pick("다음 단계", "Next")} ({formatSeconds(nextStep.at_sec)}):{" "}
+                {nextStep.note} → {nextStep.pour_ml}ml
               </p>
             )}
           </div>

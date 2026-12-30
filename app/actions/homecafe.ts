@@ -108,6 +108,7 @@ export async function createHomeCafePostAction(input: {
 
   revalidatePath("/");
   revalidatePath("/profile");
+  revalidatePath(`/users/${user.id}`);
 
   return {
     ok: true,
@@ -134,6 +135,172 @@ export async function createHomeCafePostAction(input: {
       created_at: data.created_at,
     },
   };
+}
+
+export async function updateHomeCafePostAction(
+  postId: string,
+  input: {
+    title: string;
+    content: string;
+    brew_method: BrewMethod;
+    bean_log_id?: string | null;
+    gear_tags: string[];
+    photos?: string[];
+    recipe: BrewRecipe;
+  }
+): Promise<ActionResult<HomeCafePost>> {
+  const parsed = createHomeCafePostSchema.safeParse({
+    title: input.title,
+    content: input.content,
+    brew_method: input.brew_method,
+    bean_log_id: input.bean_log_id ?? null,
+    gear_tags: input.gear_tags,
+    recipe: {
+      dose_g: input.recipe.dose_g,
+      water_ml: input.recipe.water_ml,
+      water_temp_c: input.recipe.water_temp_c,
+      grind_size: input.recipe.grind_size,
+      total_time_sec: input.recipe.total_time_sec,
+    },
+  });
+
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "레시피 입력값을 확인해 주세요.",
+    };
+  }
+
+  if (!UUID_REGEX.test(postId)) {
+    return { ok: true, demoOnly: true };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return { ok: true, demoOnly: true };
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return {
+      ok: false,
+      requiresAuth: true,
+      error: "게시글을 수정하려면 먼저 로그인해 주세요.",
+    };
+  }
+
+  const safeBeanLogId =
+    parsed.data.bean_log_id && UUID_REGEX.test(parsed.data.bean_log_id)
+      ? parsed.data.bean_log_id
+      : null;
+
+  const { data, error } = await supabase
+    .from("homecafe_posts")
+    .update({
+      bean_log_id: safeBeanLogId,
+      title: parsed.data.title,
+      content: parsed.data.content,
+      brew_method: parsed.data.brew_method,
+      recipe: input.recipe,
+      gear_tags: parsed.data.gear_tags,
+      photos: (input.photos ?? []).slice(0, 3),
+    })
+    .eq("id", postId)
+    .eq("user_id", user.id)
+    .select(
+      `
+      id, user_id, bean_log_id, title, content, brew_method, recipe,
+      gear_tags, photos, like_count, comment_count, created_at,
+      profiles:user_id (display_name, username),
+      bean_logs:bean_log_id (bean_name, roaster_name)
+    `
+    )
+    .single();
+
+  if (error || !data) {
+    return {
+      ok: false,
+      error: error?.message ?? "레시피 수정에 실패했습니다.",
+    };
+  }
+
+  const profile = Array.isArray(data.profiles)
+    ? data.profiles[0]
+    : data.profiles;
+  const bean = Array.isArray(data.bean_logs)
+    ? data.bean_logs[0]
+    : data.bean_logs;
+
+  revalidatePath("/");
+  revalidatePath("/profile");
+  revalidatePath(`/users/${user.id}`);
+
+  return {
+    ok: true,
+    data: {
+      id: data.id,
+      user_id: data.user_id,
+      author_name:
+        profile?.display_name ??
+        (user.user_metadata?.full_name as string | undefined) ??
+        user.email?.split("@")[0] ??
+        "브루어",
+      author_username:
+        profile?.username ?? user.email?.split("@")[0] ?? "brewer",
+      bean_log_id: data.bean_log_id,
+      bean_summary: bean ? `${bean.bean_name} · ${bean.roaster_name}` : undefined,
+      title: data.title,
+      content: data.content,
+      brew_method: data.brew_method as BrewMethod,
+      recipe: (data.recipe ?? {}) as BrewRecipe,
+      gear_tags: data.gear_tags ?? [],
+      photos: data.photos ?? [],
+      like_count: data.like_count ?? 0,
+      comment_count: data.comment_count ?? 0,
+      created_at: data.created_at,
+    },
+  };
+}
+
+export async function deleteHomeCafePostAction(
+  postId: string
+): Promise<ActionResult<null>> {
+  if (!UUID_REGEX.test(postId)) {
+    return { ok: true, demoOnly: true, data: null };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return { ok: true, demoOnly: true, data: null };
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return {
+      ok: false,
+      requiresAuth: true,
+      error: "게시글을 삭제하려면 로그인해 주세요.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("homecafe_posts")
+    .delete()
+    .eq("id", postId)
+    .eq("user_id", user.id);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/profile");
+  revalidatePath(`/users/${user.id}`);
+  return { ok: true, data: null };
 }
 
 export async function togglePostLikeAction(

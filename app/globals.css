@@ -10,6 +10,10 @@
   --accent-espresso: #4a2c1d;
   --accent-caramel: #b85d19;
   --accent-origin: #2b5c43;
+  --scrollbar-track: #f2ebe1;
+  --scrollbar-thumb: rgba(110, 96, 86, 0.36);
+  --scrollbar-thumb-hover: rgba(184, 93, 25, 0.78);
+  --scrollbar-thumb-active: #4a2c1d;
 }
 
 html.dark {
@@ -21,6 +25,10 @@ html.dark {
   --accent-espresso: #613a25;
   --accent-caramel: #e08234;
   --accent-origin: #3d8b62;
+  --scrollbar-track: #1b1511;
+  --scrollbar-thumb: rgba(215, 203, 192, 0.24);
+  --scrollbar-thumb-hover: rgba(224, 130, 52, 0.78);
+  --scrollbar-thumb-active: #e08234;
   color-scheme: dark;
 }
 
@@ -37,11 +45,75 @@ html.dark {
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
   transition: background-color 180ms ease, color 180ms ease;
+}
+
+/* BrewAtlas Custom Coffee-Themed Scrollbar (Chrome, Edge, Safari) */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  transition: background-color 160ms ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-active);
+}
+
+::-webkit-scrollbar-corner,
+::-webkit-scrollbar-button {
+  display: none;
+  background: transparent;
+}
+
+/* Compact inner-panel scrollbars (country/city lists, cafe lists, modals) */
+.overflow-y-auto::-webkit-scrollbar,
+.overflow-x-auto::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.overflow-y-auto::-webkit-scrollbar-thumb,
+.overflow-x-auto::-webkit-scrollbar-thumb {
+  border-width: 1px;
+}
+
+/* Firefox fallback without overriding WebKit rounded pill scrollbars */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  html {
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
 }
 
 /* Roasted Espresso Dark Mode surface & typography harmonization */

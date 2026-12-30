@@ -222,7 +222,11 @@ function createOriginPinNode(
   return el;
 }
 
-function createFarmPinNode(farm: CoffeeFarm, isSelected: boolean): HTMLElement {
+function createFarmPinNode(
+  farm: CoffeeFarm,
+  isSelected: boolean,
+  isEn: boolean
+): HTMLElement {
   const isLive = farm.farm_type === "live";
   const bg = isLive ? "#0f766e" : "#b45309";
 
@@ -242,7 +246,13 @@ function createFarmPinNode(farm: CoffeeFarm, isSelected: boolean): HTMLElement {
     ? "0 0 0 5px rgba(250, 204, 21, 0.38)"
     : "0 3px 9px rgba(0, 0, 0, 0.32)";
   el.style.cursor = "pointer";
-  el.textContent = isSelected ? farm.name_ko : "농장";
+  el.textContent = isSelected
+    ? isEn
+      ? farm.name
+      : farm.name_ko
+    : isEn
+      ? "Farm"
+      : "농장";
   return el;
 }
 
@@ -263,6 +273,7 @@ function ClusteredBeanAndFarmMarkers({
   onSelectOrigin: (origin: BeanMapOriginStat) => void;
   onSelectFarm: (farm: CoffeeFarm) => void;
 }) {
+  const { isEn } = useLocale();
   const map = useMap();
   const markerLib = useMapsLibrary("marker");
   const originClustererRef = useRef<MarkerClusterer | null>(null);
@@ -350,8 +361,8 @@ function ClusteredBeanAndFarmMarkers({
       const marker = new markerLib.AdvancedMarkerElement({
         map,
         position: { lat: farm.latitude, lng: farm.longitude },
-        title: `${farm.name_ko} (${farm.name})`,
-        content: createFarmPinNode(farm, isSelected),
+        title: isEn ? farm.name : `${farm.name_ko} (${farm.name})`,
+        content: createFarmPinNode(farm, isSelected, isEn),
         zIndex: isSelected ? 220 : 150,
       });
 
@@ -367,7 +378,7 @@ function ClusteredBeanAndFarmMarkers({
         m.map = null;
       });
     };
-  }, [farms, map, markerLib, selectedFarmId, showFarms]);
+  }, [farms, isEn, map, markerLib, selectedFarmId, showFarms]);
 
   return null;
 }

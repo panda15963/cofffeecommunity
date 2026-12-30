@@ -69,14 +69,6 @@ export const CAFE_FILTER_TAGS = [
   "디저트맛집",
 ] as const;
 
-export function getCountryFlag(countryCode: string): string {
-  const code = countryCode.trim().toUpperCase();
-  if (/^[A-Z]{2}$/.test(code)) {
-    return code;
-  }
-  return "";
-}
-
 export function formatSeconds(totalSec?: number): string {
   if (!totalSec || totalSec <= 0) return "-";
   const mins = Math.floor(totalSec / 60);

@@ -146,14 +146,20 @@ export function CafeCollectionsPanel({
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="투어 제목 (예: 도쿄 스페셜티 1박 2일)"
+              placeholder={pick(
+                "투어 제목 (예: 도쿄 스페셜티 1박 2일)",
+                "Tour Title (e.g. Tokyo Specialty Coffee Weekend)"
+              )}
               className="rounded-xl border border-border-subtle bg-surface px-3 py-2 text-xs outline-none focus:border-caramel"
             />
             <input
               type="text"
               value={cityTag}
               onChange={(e) => setCityTag(e.target.value)}
-              placeholder="도시 태그 (예: Tokyo, 성수동)"
+              placeholder={pick(
+                "도시 태그 (예: Tokyo, 성수동)",
+                "City Tag (e.g. Tokyo, Seongsu)"
+              )}
               className="rounded-xl border border-border-subtle bg-surface px-3 py-2 text-xs outline-none focus:border-caramel"
             />
           </div>
@@ -161,7 +167,10 @@ export function CafeCollectionsPanel({
             type="text"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="투어 소개나 추천 동선을 짧게 적어주세요"
+            placeholder={pick(
+              "투어 소개나 추천 동선을 짧게 적어주세요",
+              "Brief tour overview or recommended route"
+            )}
             className="w-full rounded-xl border border-border-subtle bg-surface px-3 py-2 text-xs outline-none focus:border-caramel"
           />
           {error && <p className="text-xs text-red-600">{error}</p>}
@@ -171,7 +180,9 @@ export function CafeCollectionsPanel({
               disabled={creating}
               className="rounded-xl bg-espresso px-4 py-1.5 text-xs font-semibold text-amber-50 hover:bg-espresso/90 disabled:opacity-60"
             >
-              {creating ? "생성 중..." : "투어 생성"}
+              {creating
+                ? pick("생성 중...", "Creating...")
+                : pick("투어 생성", "Create Tour")}
             </button>
           </div>
         </form>
@@ -179,11 +190,11 @@ export function CafeCollectionsPanel({
 
       {collections.length === 0 ? (
         <div className="rounded-2xl bg-background p-4 text-xs text-[#7c6d63]">
-          아직 만든 카페 투어 리스트가 없습니다. 새 투어를 만든 뒤{" "}
+          {pick("아직 만든 카페 투어 리스트가 없습니다. 새 투어를 만든 뒤 ", "No cafe tours yet. Create a tour and add your favorite spots from the ")}
           <Link href="/cafe-map" className="font-semibold text-caramel underline">
-            전 세계 카페 지도
+            {pick("전 세계 카페 지도", "Global Cafe Map")}
           </Link>
-          에서 마음에 드는 카페를 투어에 담아보세요!
+          {pick("에서 마음에 드는 카페를 투어에 담아보세요!", ".")}
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -199,8 +210,8 @@ export function CafeCollectionsPanel({
                       {col.title}
                     </h3>
                     <div className="text-[11px] text-[#7c6d63]">
-                      {col.city_tag ? `${col.city_tag} · ` : ""}카페{" "}
-                      {col.items.length}곳
+                      {col.city_tag ? `${col.city_tag} · ` : ""}
+                      {pick(`카페 ${col.items.length}곳`, `${col.items.length} cafes`)}
                     </div>
                   </div>
                   <button

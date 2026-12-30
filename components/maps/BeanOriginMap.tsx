@@ -27,7 +27,13 @@ import {
   type CoffeeFarm,
 } from "@/lib/domain/global-coffee-farms";
 import { useLocale } from "@/lib/i18n/LocaleContext";
-import { COFFEE_REGION_I18N, getProcessLabel } from "@/lib/i18n/translations";
+import {
+  COFFEE_REGION_I18N,
+  getCountryNameEn,
+  getProcessLabel,
+  translateFarmTerm,
+  translateFlavorNote,
+} from "@/lib/i18n/translations";
 import type { BeanLog, BeanMapOriginStat } from "@/lib/domain/types";
 import {
   GoogleBeanMapCanvas,
@@ -36,6 +42,7 @@ import {
   type GoogleMapMode,
   type PickedFarmPlace,
 } from "./GoogleBeanMapCanvas";
+import { HarvestCalendarBanner } from "./HarvestCalendarBanner";
 
 interface BeanOriginMapProps {
   communityStats: BeanMapOriginStat[];
@@ -91,12 +98,15 @@ const COFFEE_REGIONS: {
   },
 ];
 
-const FARM_TYPE_LABELS: Record<CoffeeFarm["farm_type"], string> = {
-  estate: "싱글 에스테이트",
-  washing_station: "워싱스테이션",
-  micromill: "마이크로밀",
-  cooperative: "생산자 협동조합",
-  live: "실시간 탐색 농장",
+const FARM_TYPE_I18N: Record<
+  CoffeeFarm["farm_type"],
+  { ko: string; en: string }
+> = {
+  estate: { ko: "싱글 에스테이트", en: "Single Estate" },
+  washing_station: { ko: "워싱스테이션", en: "Washing Station" },
+  micromill: { ko: "마이크로밀", en: "Micromill" },
+  cooperative: { ko: "생산자 협동조합", en: "Cooperative" },
+  live: { ko: "실시간 탐색 농장", en: "Live Farm" },
 };
 
 const AFRICA_ME_CODES = new Set([
@@ -1053,6 +1063,15 @@ export function BeanOriginMap({
     });
   }
 
+  function handleSelectCountryCode(code: string) {
+    const matched = allCountries.find(
+      (c) => c.code.toUpperCase() === code.toUpperCase()
+    );
+    if (matched) {
+      handleSelectCountry(matched);
+    }
+  }
+
   function handleResetExplorer() {
     setSelectedRegion("전체");
     setSelectedCountryCode(null);
@@ -1077,28 +1096,32 @@ export function BeanOriginMap({
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-semibold text-emerald-100">
               <Globe2 className="h-3.5 w-3.5" />
-              {summary.totalCountryCount}개 커피 생산국 · {summary.totalRegions}
-              개 산지 · 실제 농장 {allFarms.length}곳+
+              {pick(
+                `${summary.totalCountryCount}개 커피 생산국 · ${summary.totalRegions}개 산지 · 실제 농장 ${allFarms.length}곳+`,
+                `${summary.totalCountryCount} Origin Countries · ${summary.totalRegions} Terroirs · ${allFarms.length}+ Farms`
+              )}
             </span>
             <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
               {useGoogleMaps
-                ? "Google 지도 (지형·위성 뷰)"
+                ? pick("Google 지도 (위성·지형 뷰)", "Google Satellite & Terrain")
                 : "MapLibre WebGL"}
             </span>
             {selectedCountry && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                 <CountryFlag
                   code={selectedCountry.code}
-                  name={selectedCountry.nameKo}
+                  name={isEn ? selectedCountry.nameEn : selectedCountry.nameKo}
                   size="xs"
                 />
-                <span>{selectedCountry.nameKo}</span>
+                <span>
+                  {isEn ? selectedCountry.nameEn : selectedCountry.nameKo}
+                </span>
                 {selectedFarm ? (
                   <>
                     <ChevronRight className="h-3 w-3" />
                     <span className="inline-flex items-center gap-1">
                       <Sprout className="h-3 w-3" />
-                      {selectedFarm.name_ko}
+                      {isEn ? selectedFarm.name : selectedFarm.name_ko}
                     </span>
                   </>
                 ) : (
@@ -1106,7 +1129,11 @@ export function BeanOriginMap({
                     selectedCountry.code && (
                     <>
                       <ChevronRight className="h-3 w-3" />
-                      <span>{selectedOrigin.region_name_ko}</span>
+                      <span>
+                        {isEn
+                          ? selectedOrigin.region_name
+                          : selectedOrigin.region_name_ko}
+                      </span>
                     </>
                   )
                 )}
@@ -1185,6 +1212,12 @@ export function BeanOriginMap({
         </div>
       </div>
 
+      {/* Fresh Crop Harvest Season Calendar */}
+      <HarvestCalendarBanner
+        selectedCountryCode={selectedCountryCode}
+        onSelectCountryCode={handleSelectCountryCode}
+      />
+
       {/* Hybrid 3-Step Explorer Card: 1. Coffee Belt Region -> 2. Producing Country -> 3. Micro-Region */}
       <div className="rounded-3xl border border-border-subtle bg-surface p-4 sm:p-5 shadow-xs space-y-4">
         {/* STEP 1: Coffee Belt Region */}
@@ -1210,7 +1243,7 @@ export function BeanOriginMap({
                 }`}
               >
                 <Sprout className="h-3 w-3" />
-                실제 농장 핀 {showFarms ? "ON" : "OFF"}
+                {pick("실제 농장 핀", "Farm Pins")} {showFarms ? "ON" : "OFF"}
               </button>
 
               <button
@@ -1222,7 +1255,7 @@ export function BeanOriginMap({
                     : "border border-border-subtle bg-background text-[#5f5248] hover:bg-surface-muted"
                 }`}
               >
-                기록 있는 산지만
+                {pick("기록 있는 산지만", "Logged Only")}
               </button>
 
               {isFiltered && (
@@ -1232,7 +1265,7 @@ export function BeanOriginMap({
                   className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-background px-3 py-1 text-[11px] font-semibold text-espresso hover:bg-surface-muted"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  전체 벨트 보기
+                  {pick("전체 벨트 보기", "Full Coffee Belt")}
                 </button>
               )}
             </div>
@@ -1302,7 +1335,11 @@ export function BeanOriginMap({
                   {pick("2단계 · 커피 생산국 선택", "Step 2 · Coffee Origin Country")}
                 </span>
                 <span className="font-normal text-[#7c6d63]">
-                  ({selectedRegion} {visibleCountries.length}개국)
+                  (
+                  {isEn
+                    ? `${COFFEE_REGION_I18N[selectedRegion].en} · ${visibleCountries.length}`
+                    : `${selectedRegion} ${visibleCountries.length}개국`}
+                  )
                 </span>
               </h2>
             </div>
@@ -1313,14 +1350,17 @@ export function BeanOriginMap({
                 type="text"
                 value={countrySearch}
                 onChange={(e) => setCountrySearch(e.target.value)}
-                placeholder="생산국·산지·향미 검색 (예: 파나마, 에티오피아)"
+                placeholder={pick(
+                  "생산국·산지·향미 검색 (예: 파나마, 에티오피아)",
+                  "Search country, terroir, or flavor..."
+                )}
                 className="w-full rounded-full border border-border-subtle bg-background py-1.5 pl-8 pr-7 text-xs outline-none focus:border-origin"
               />
               {countrySearch && (
                 <button
                   type="button"
                   onClick={() => setCountrySearch("")}
-                  aria-label="검색어 지우기"
+                  aria-label={pick("검색어 지우기", "Clear search")}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8a7c71] hover:text-espresso"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -1331,8 +1371,10 @@ export function BeanOriginMap({
 
           {visibleCountries.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border-subtle bg-surface-muted/40 px-4 py-3 text-xs text-[#8a7c71]">
-              조건에 맞는 커피 생산국이 없습니다. 검색어나 필터를 초기화해
-              보세요.
+              {pick(
+                "조건에 맞는 커피 생산국이 없습니다. 검색어나 필터를 초기화해 보세요.",
+                "No coffee-producing countries match. Try clearing your search or filters."
+              )}
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-1.5 max-h-40 overflow-y-auto pr-1">
@@ -1405,12 +1447,14 @@ export function BeanOriginMap({
                     <span>(</span>
                     <CountryFlag
                       code={selectedCountry.code}
-                      name={selectedCountry.nameKo}
+                      name={isEn ? selectedCountry.nameEn : selectedCountry.nameKo}
                       size="xs"
                     />
                     <span>
-                      {selectedCountry.nameKo}{" "}
-                      {terroirsForSelectedCountry.length}곳)
+                      {isEn
+                        ? `${selectedCountry.nameEn} · ${terroirsForSelectedCountry.length}`
+                        : `${selectedCountry.nameKo} ${terroirsForSelectedCountry.length}곳`}
+                      )
                     </span>
                   </span>
                 )}
@@ -1423,16 +1467,29 @@ export function BeanOriginMap({
                 onClick={() => handleSelectRegion(selectedRegion)}
                 className="text-[11px] font-semibold text-origin hover:underline"
               >
-                {selectedRegion} 전체 보기
+                {isEn
+                  ? `View all in ${COFFEE_REGION_I18N[selectedRegion].en}`
+                  : `${selectedRegion} 전체 보기`}
               </button>
             )}
           </div>
 
           {!selectedCountry ? (
             <div className="rounded-2xl border border-dashed border-border-subtle bg-surface-muted/40 px-4 py-2.5 text-xs text-[#8a7c71]">
-              위 2단계에서 커피 생산국을 선택하면 세부 산지가 표시됩니다. 아래
-              지도에서 <strong className="text-amber-700">농장</strong> 핀을
-              직접 클릭하면 위성 지도로 바로 이동합니다.
+              {isEn ? (
+                <>
+                  Select a coffee-producing country in Step 2 to view its
+                  micro-regions, or click any{" "}
+                  <strong className="text-amber-700">Farm</strong> pin on the
+                  map below to zoom straight into satellite view.
+                </>
+              ) : (
+                <>
+                  위 2단계에서 커피 생산국을 선택하면 세부 산지가 표시됩니다.
+                  아래 지도에서 <strong className="text-amber-700">농장</strong>{" "}
+                  핀을 직접 클릭하면 위성 지도로 바로 이동합니다.
+                </>
+              )}
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1533,19 +1590,19 @@ export function BeanOriginMap({
               <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-700 text-white">
                 <Sprout className="h-2.5 w-2.5" />
               </span>
-              대표 농장
+              {pick("대표 농장", "Featured Farm")}
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-3 w-3 rounded-full bg-teal-700 inline-block" />
-              실시간 농장
+              {pick("실시간 농장", "Live Farm")}
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-3 w-3 rounded-full bg-[#1f5c3a] inline-block" />
-              테이스팅 완료 산지
+              {pick("테이스팅 완료 산지", "Logged Origin")}
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-3 w-3 rounded-full border-2 border-[#1f4230] bg-[#faf7f2] inline-block" />
-              세부 산지 ({visibleOrigins.length})
+              {pick("세부 산지", "Terroirs")} ({visibleOrigins.length})
             </span>
           </div>
         </div>
@@ -1560,26 +1617,39 @@ export function BeanOriginMap({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
                       <Sprout className="h-3 w-3" />
-                      {FARM_TYPE_LABELS[selectedFarm.farm_type]}
+                      {isEn
+                        ? FARM_TYPE_I18N[selectedFarm.farm_type].en
+                        : FARM_TYPE_I18N[selectedFarm.farm_type].ko}
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-origin">
                       <CountryFlag
                         code={selectedFarm.country_code}
-                        name={selectedFarm.country_name_ko}
+                        name={
+                          isEn
+                            ? getCountryNameEn(
+                                selectedFarm.country_code,
+                                selectedFarm.country_name_ko
+                              )
+                            : selectedFarm.country_name_ko
+                        }
                         size="xs"
                       />
                       <span>
-                        {selectedFarm.country_name_ko} ·{" "}
-                        {selectedFarm.region_name_ko}
+                        {isEn
+                          ? getCountryNameEn(
+                              selectedFarm.country_code,
+                              selectedFarm.country_name_ko
+                            )
+                          : `${selectedFarm.country_name_ko} · ${selectedFarm.region_name_ko}`}
                       </span>
                     </span>
                   </div>
                   <h2 className="mt-1.5 text-lg font-bold text-espresso leading-snug">
                     {isEn ? selectedFarm.name : selectedFarm.name_ko}
                   </h2>
-                  {selectedFarm.name !== selectedFarm.name_ko && (
+                  {!isEn && selectedFarm.name !== selectedFarm.name_ko && (
                     <p className="text-xs text-[#7c6d63]">
-                      {isEn ? selectedFarm.name_ko : selectedFarm.name}
+                      {selectedFarm.name}
                     </p>
                   )}
                 </div>
@@ -1597,7 +1667,7 @@ export function BeanOriginMap({
               <div className="flex flex-wrap items-center gap-2 text-xs text-[#6e6056]">
                 <span className="inline-flex items-center gap-1 rounded-lg bg-surface-muted px-2.5 py-1">
                   <Mountain className="h-3.5 w-3.5 text-amber-700" />
-                  해발 {selectedFarm.elevation}
+                  {pick("해발", "Elevation")} {selectedFarm.elevation}
                 </span>
                 <span className="rounded-lg bg-surface-muted px-2.5 py-1 font-mono text-[11px]">
                   {selectedFarm.latitude.toFixed(4)},{" "}
@@ -1606,13 +1676,19 @@ export function BeanOriginMap({
               </div>
 
               <p className="text-xs leading-relaxed text-[#5f5248]">
-                {selectedFarm.description}
+                {isEn
+                  ? `${FARM_TYPE_I18N[selectedFarm.farm_type].en} in ${getCountryNameEn(selectedFarm.country_code, selectedFarm.country_name_ko)} (${selectedFarm.elevation}), cultivating ${selectedFarm.varieties
+                      .map((v) => translateFarmTerm(v, "en"))
+                      .join(", ")} with ${selectedFarm.processes
+                      .map((p) => translateFarmTerm(p, "en"))
+                      .join(", ")} processing.`
+                  : selectedFarm.description}
               </p>
 
               <div className="space-y-2">
                 <div>
                   <div className="mb-1 text-[11px] font-semibold text-[#7c6d63]">
-                    주요 재배 품종
+                    {pick("주요 재배 품종", "Key Varieties")}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedFarm.varieties.map((v) => (
@@ -1620,7 +1696,7 @@ export function BeanOriginMap({
                         key={v}
                         className="rounded-full border border-amber-300/60 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-950"
                       >
-                        {v}
+                        {translateFarmTerm(v, locale)}
                       </span>
                     ))}
                   </div>
@@ -1628,7 +1704,7 @@ export function BeanOriginMap({
 
                 <div>
                   <div className="mb-1 text-[11px] font-semibold text-[#7c6d63]">
-                    대표 가공 방식
+                    {pick("대표 가공 방식", "Signature Processes")}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedFarm.processes.map((p) => (
@@ -1636,7 +1712,7 @@ export function BeanOriginMap({
                         key={p}
                         className="rounded-full border border-border-subtle bg-background px-2.5 py-0.5 text-[11px] font-medium text-espresso"
                       >
-                        {p}
+                        {translateFarmTerm(p, locale)}
                       </span>
                     ))}
                   </div>
@@ -1652,7 +1728,7 @@ export function BeanOriginMap({
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-origin px-3 py-2 text-xs font-semibold text-white transition hover:bg-origin/90"
                   >
                     <Satellite className="h-3.5 w-3.5" />
-                    위성 정밀 확대
+                    {pick("위성 정밀 확대", "Zoom Satellite")}
                   </button>
                 )}
                 <a
@@ -1662,7 +1738,7 @@ export function BeanOriginMap({
                   className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs font-semibold text-espresso transition hover:bg-surface-muted"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
-                  구글 위성 지도
+                  {pick("구글 위성 지도", "Google Satellite")}
                 </a>
                 <Link
                   href={`/beans?${new URLSearchParams({
@@ -1689,19 +1765,28 @@ export function BeanOriginMap({
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-origin">
                       <CountryFlag
                         code={selectedOrigin.country_code}
-                        name={selectedOrigin.country_name_ko}
+                        name={
+                          isEn
+                            ? selectedOrigin.country_name
+                            : selectedOrigin.country_name_ko
+                        }
                         size="sm"
                       />
                       <span>
-                        {selectedOrigin.country_name_ko} (
-                        {selectedOrigin.country_name})
+                        {isEn
+                          ? selectedOrigin.country_name
+                          : `${selectedOrigin.country_name_ko} (${selectedOrigin.country_name})`}
                       </span>
                     </span>
                     <h2 className="mt-0.5 text-xl font-bold text-espresso">
-                      {selectedOrigin.region_name_ko}
-                      <span className="ml-1.5 text-sm font-medium text-[#8a7c71]">
-                        {selectedOrigin.region_name}
-                      </span>
+                      {isEn
+                        ? selectedOrigin.region_name
+                        : selectedOrigin.region_name_ko}
+                      {!isEn && (
+                        <span className="ml-1.5 text-sm font-medium text-[#8a7c71]">
+                          {selectedOrigin.region_name}
+                        </span>
+                      )}
                     </h2>
                   </div>
                   {selectedOrigin.avg_rating > 0 && (
@@ -1716,17 +1801,20 @@ export function BeanOriginMap({
                   {selectedOrigin.altitude_range && (
                     <span className="inline-flex items-center gap-1 rounded-lg bg-surface-muted px-2.5 py-1">
                       <Mountain className="h-3.5 w-3.5 text-origin" />
-                      고도 {selectedOrigin.altitude_range}
+                      {pick("고도", "Altitude")} {selectedOrigin.altitude_range}
                     </span>
                   )}
                   <span className="rounded-lg bg-origin/10 px-2.5 py-1 font-semibold text-origin">
-                    테이스팅 기록 {selectedOrigin.log_count}건
+                    {pick(
+                      `테이스팅 기록 ${selectedOrigin.log_count}건`,
+                      `${selectedOrigin.log_count} Tasting Logs`
+                    )}
                   </span>
                 </div>
 
                 <div>
                   <div className="mb-1.5 text-[11px] font-semibold text-[#7c6d63]">
-                    대표 향미 프로파일
+                    {pick("대표 향미 프로파일", "Signature Flavor Profile")}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedOrigin.top_flavors.map((flavor) => (
@@ -1735,7 +1823,7 @@ export function BeanOriginMap({
                         className="inline-flex items-center gap-1 rounded-full bg-background border border-border-subtle px-2.5 py-0.5 text-xs font-medium text-espresso"
                       >
                         <Sparkles className="h-3 w-3 text-origin" />
-                        {flavor}
+                        {translateFlavorNote(flavor, locale)}
                       </span>
                     ))}
                   </div>
@@ -1745,8 +1833,11 @@ export function BeanOriginMap({
                 <div className="space-y-2 border-t border-border-subtle pt-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 text-xs font-bold text-espresso">
-                      <Sprout className="h-3.5 w-3.5 text-amber-700" />이 산지
-                      실제 재배 농장 ({farmsNearSelectedOrigin.length})
+                      <Sprout className="h-3.5 w-3.5 text-amber-700" />
+                      {pick(
+                        `이 산지 실제 재배 농장 (${farmsNearSelectedOrigin.length})`,
+                        `Real Farms Here (${farmsNearSelectedOrigin.length})`
+                      )}
                     </span>
                     <button
                       type="button"
@@ -1774,14 +1865,16 @@ export function BeanOriginMap({
                       ) : (
                         <Radar className="h-3 w-3" />
                       )}
-                      주변 농장 탐색
+                      {pick("주변 농장 탐색", "Scan Nearby Farms")}
                     </button>
                   </div>
 
                   {farmsNearSelectedOrigin.length === 0 ? (
                     <p className="rounded-xl bg-background p-2.5 text-[11px] text-[#7c6d63]">
-                      &apos;주변 농장 탐색&apos;을 누르면 이 산지 반경의 실제
-                      커피 재배지·플랜테이션을 실시간으로 찾아 표시합니다.
+                      {pick(
+                        "'주변 농장 탐색'을 누르면 이 산지 반경의 실제 커피 재배지·플랜테이션을 실시간으로 찾아 표시합니다.",
+                        "Click 'Scan Nearby Farms' to discover live coffee plantations around this terroir."
+                      )}
                     </p>
                   ) : (
                     <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
@@ -1794,7 +1887,7 @@ export function BeanOriginMap({
                         >
                           <div className="min-w-0">
                             <div className="truncate font-bold text-espresso">
-                              {farm.name_ko}
+                              {isEn ? farm.name : farm.name_ko}
                             </div>
                             <div className="truncate text-[10px] text-[#7c6d63]">
                               {farm.elevation} ·{" "}
@@ -1802,7 +1895,7 @@ export function BeanOriginMap({
                             </div>
                           </div>
                           <span className="ml-2 shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-amber-900">
-                            위성 보기
+                            {pick("위성 보기", "Satellite")}
                           </span>
                         </button>
                       ))}
@@ -1814,21 +1907,23 @@ export function BeanOriginMap({
                 <div className="space-y-2 border-t border-border-subtle pt-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-espresso">
-                      이 산지의 원두 기록
+                      {pick("이 산지의 원두 기록", "Bean Logs from This Origin")}
                     </span>
                     <Link
                       href={`/beans?originId=${encodeURIComponent(selectedOrigin.origin_id)}&country=${encodeURIComponent(selectedOrigin.country_code)}#new-log`}
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-origin hover:underline"
                     >
                       <Plus className="h-3 w-3" />
-                      기록 추가
+                      {pick("기록 추가", "Add Log")}
                     </Link>
                   </div>
 
                   {matchingLogs.length === 0 ? (
                     <p className="rounded-xl bg-background p-3 text-xs text-[#7c6d63]">
-                      아직 이 산지의 기록이 없습니다. 첫 번째 테이스팅 노트를
-                      남겨 산지를 밝혀보세요!
+                      {pick(
+                        "아직 이 산지의 기록이 없습니다. 첫 번째 테이스팅 노트를 남겨 산지를 밝혀보세요!",
+                        "No tasting logs for this origin yet. Log your first bean to light it up!"
+                      )}
                     </p>
                   ) : (
                     <div className="space-y-2 max-h-32 overflow-y-auto pr-1">
@@ -1893,8 +1988,10 @@ export function BeanOriginMap({
               <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
                 {visibleFarms.length === 0 ? (
                   <p className="py-5 text-center text-xs text-[#8a7c71]">
-                    이 국가에 아직 큐레이션된 농장이 없습니다. 지도 상단
-                    &apos;이 지역 실제 농장 탐색&apos;을 눌러보세요!
+                    {pick(
+                      "이 국가에 아직 큐레이션된 농장이 없습니다. 지도 상단 '이 지역 실제 농장 탐색'을 눌러보세요!",
+                      "No curated farms here yet. Click 'Find Farms Here' on the map above!"
+                    )}
                   </p>
                 ) : (
                   visibleFarms.map((farm) => {
@@ -1926,8 +2023,9 @@ export function BeanOriginMap({
                               active ? "text-amber-100" : "text-[#8a7c71]"
                             }`}
                           >
-                            {farm.country_name_ko} · {farm.region_name_ko} ·{" "}
-                            {farm.elevation}
+                            {isEn
+                              ? `${getCountryNameEn(farm.country_code, farm.country_name_ko)} · ${farm.elevation}`
+                              : `${farm.country_name_ko} · ${farm.region_name_ko} · ${farm.elevation}`}
                           </div>
                         </div>
                         <span
@@ -1939,7 +2037,7 @@ export function BeanOriginMap({
                                 : "bg-amber-50 text-amber-900"
                           }`}
                         >
-                          위성
+                          {pick("위성", "Sat")}
                         </span>
                       </button>
                     );
@@ -1983,7 +2081,8 @@ export function BeanOriginMap({
                               : "bg-origin/10 text-origin"
                           }`}
                         >
-                          {origin.log_count}건
+                          {origin.log_count}
+                          {pick("건", "")}
                         </span>
                       )}
                     </button>
