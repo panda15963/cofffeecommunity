@@ -418,6 +418,24 @@ const SAMPLE_POST_EN: Record<string, SamplePostTranslation> = {
       "Brewing a concentrated AeroPress shot directly over 90g of ice in the server locks in crisp grapefruit and hibiscus aromatics.",
     steps: ["Pour full 140ml and stir 5 times", "Slow 35s press over 90g ice"],
   },
+  "post-4": {
+    author_name: "Jiyeon Roaster",
+    title: "What was your first cup of coffee this morning? ☕",
+    content:
+      "I brewed a slightly stronger Colombian decaf with warm milk today. Nothing beats a cozy nutty latte on a winter morning — feel free to share what's in your cup!",
+  },
+  "post-5": {
+    author_name: "Minsu Brewer",
+    title: "Looking for a beginner hand grinder recommendation under $100!",
+    content:
+      "I'm just getting started with pour-over at home and prefer nutty, low-acidity coffees. Any recommendations for an easy-to-clean manual grinder with great value?",
+  },
+  "post-6": {
+    author_name: "Jiyeon Roaster",
+    title: "Quiet specialty roastery in Seongsu-dong great for weekend filter coffee",
+    content:
+      "If you visit right after opening, you can sit at the bar and chat with the barista about their beans. Their Ethiopian natural was super clean — morning visits are best before the afternoon wait!",
+  },
 };
 
 interface SampleBeanTranslation {

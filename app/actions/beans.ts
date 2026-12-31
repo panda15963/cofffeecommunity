@@ -115,7 +115,7 @@ export async function createBeanLogAction(
       process, roast_level, variety, flavor_notes, acidity, sweetness, body,
       balance, rating, brew_method, memo, photo_url, is_public, tasted_at,
       roasted_at, inventory_status, remaining_grams,
-      profiles:user_id (display_name),
+      profiles:user_id (display_name, avatar_url),
       coffee_origins:origin_id (country_code, country_name_ko, region_name_ko)
     `
     )
@@ -131,7 +131,7 @@ export async function createBeanLogAction(
         id, user_id, origin_id, roastery_cafe_id, bean_name, roaster_name,
         process, roast_level, variety, flavor_notes, acidity, sweetness, body,
         balance, rating, brew_method, memo, photo_url, is_public, tasted_at,
-        profiles:user_id (display_name),
+        profiles:user_id (display_name, avatar_url),
         coffee_origins:origin_id (country_code, country_name_ko, region_name_ko)
       `
       )
@@ -176,6 +176,10 @@ export async function createBeanLogAction(
         (user.user_metadata?.full_name as string | undefined) ??
         user.email?.split("@")[0] ??
         "내 기록",
+      author_avatar_url:
+        profile?.avatar_url ??
+        (user.user_metadata?.avatar_url as string | undefined) ??
+        null,
       origin_id: data.origin_id,
       origin_country_code: origin?.country_code ?? "ET",
       origin_country_ko: origin?.country_name_ko ?? "미지정",
@@ -291,7 +295,7 @@ export async function updateBeanLogAction(
       process, roast_level, variety, flavor_notes, acidity, sweetness, body,
       balance, rating, brew_method, memo, photo_url, is_public, tasted_at,
       roasted_at, inventory_status, remaining_grams,
-      profiles:user_id (display_name),
+      profiles:user_id (display_name, avatar_url),
       coffee_origins:origin_id (country_code, country_name_ko, region_name_ko)
     `
     )
@@ -308,7 +312,7 @@ export async function updateBeanLogAction(
         id, user_id, origin_id, roastery_cafe_id, bean_name, roaster_name,
         process, roast_level, variety, flavor_notes, acidity, sweetness, body,
         balance, rating, brew_method, memo, photo_url, is_public, tasted_at,
-        profiles:user_id (display_name),
+        profiles:user_id (display_name, avatar_url),
         coffee_origins:origin_id (country_code, country_name_ko, region_name_ko)
       `
       )
@@ -354,6 +358,10 @@ export async function updateBeanLogAction(
         (user.user_metadata?.full_name as string | undefined) ??
         user.email?.split("@")[0] ??
         "내 기록",
+      author_avatar_url:
+        profile?.avatar_url ??
+        (user.user_metadata?.avatar_url as string | undefined) ??
+        null,
       origin_id: data.origin_id,
       origin_country_code: origin?.country_code ?? "ET",
       origin_country_ko: origin?.country_name_ko ?? "미지정",

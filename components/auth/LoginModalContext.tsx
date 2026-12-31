@@ -16,6 +16,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 interface LoginModalContextValue {
   user: User | null;
+  isSignedIn: boolean;
   openLoginModal: () => void;
   closeLoginModal: () => void;
   signOut: () => Promise<void>;
@@ -23,6 +24,7 @@ interface LoginModalContextValue {
 
 const LoginModalContext = createContext<LoginModalContextValue>({
   user: null,
+  isSignedIn: false,
   openLoginModal: () => {},
   closeLoginModal: () => {},
   signOut: async () => {},
@@ -35,11 +37,13 @@ export function useLoginModal() {
 interface LoginModalProviderProps {
   children: React.ReactNode;
   isConfigured: boolean;
+  initialIsSignedIn?: boolean;
 }
 
 export function LoginModalProvider({
   children,
   isConfigured,
+  initialIsSignedIn = false,
 }: LoginModalProviderProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -47,6 +51,7 @@ export function LoginModalProvider({
   const [isOpen, setIsOpen] = useState(false);
   const [modalSessionKey, setModalSessionKey] = useState(0);
   const [user, setUser] = useState<User | null>(null);
+  const [authResolved, setAuthResolved] = useState(!isConfigured);
 
   // Track Supabase auth session in real time
   useEffect(() => {
@@ -56,12 +61,14 @@ export function LoginModalProvider({
 
     supabase.auth.getUser().then(({ data }) => {
       setUser(data.user ?? null);
+      setAuthResolved(true);
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
+      setAuthResolved(true);
       if (session?.user) {
         setIsOpen(false);
       }
@@ -71,6 +78,8 @@ export function LoginModalProvider({
       subscription.unsubscribe();
     };
   }, [isConfigured]);
+
+  const isSignedIn = authResolved ? Boolean(user) : initialIsSignedIn;
 
   // Close popup on Escape key
   useEffect(() => {
@@ -98,13 +107,14 @@ export function LoginModalProvider({
     if (!supabase) return;
     await supabase.auth.signOut();
     setUser(null);
+    setAuthResolved(true);
     router.replace("/");
     router.refresh();
   }, [router]);
 
   return (
     <LoginModalContext.Provider
-      value={{ user, openLoginModal, closeLoginModal, signOut }}
+      value={{ user, isSignedIn, openLoginModal, closeLoginModal, signOut }}
     >
       {children}
 

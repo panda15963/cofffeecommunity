@@ -8,9 +8,10 @@ import { useLocale } from "@/lib/i18n/LocaleContext";
 
 interface LoginFormProps {
   isConfigured: boolean;
+  nextPath?: string;
 }
 
-export function LoginForm({ isConfigured }: LoginFormProps) {
+export function LoginForm({ isConfigured, nextPath = "/" }: LoginFormProps) {
   const router = useRouter();
   const { locale, setLocale, pick } = useLocale();
 
@@ -75,11 +76,11 @@ export function LoginForm({ isConfigured }: LoginFormProps) {
 
         <AuthCardContent
           isConfigured={isConfigured}
-          redirectPath="/"
+          redirectPath={nextPath}
           initialMode="signin"
           idPrefix="page"
           onSuccess={() => {
-            router.push("/");
+            router.push(nextPath);
             router.refresh();
           }}
         />

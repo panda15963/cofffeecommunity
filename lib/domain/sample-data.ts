@@ -256,6 +256,63 @@ export const SAMPLE_HOMECAFE_POSTS: HomeCafePost[] = [
     comment_count: 3,
     created_at: "2026-12-21T16:10:00+09:00",
   },
+  {
+    id: "post-4",
+    user_id: "demo-user-2",
+    author_name: "지연 로스터",
+    author_username: "jiyeon_roast",
+    bean_log_id: null,
+    title: "오늘 아침 첫 잔 다들 어떤 커피로 시작하셨나요? ☕",
+    content:
+      "저는 오랜만에 디카페인 콜롬비아를 조금 진하게 내려서 따뜻한 우유랑 같이 마셨어요. 겨울엔 역시 고소한 라떼가 최고인 것 같아요. 오늘 마신 커피 편하게 자랑해 주세요!",
+    brew_method: "pour_over",
+    recipe: {
+      category: "free",
+    },
+    gear_tags: ["오늘의커피", "라떼", "디카페인"],
+    photos: [],
+    like_count: 15,
+    comment_count: 6,
+    created_at: "2026-12-27T08:30:00+09:00",
+  },
+  {
+    id: "post-5",
+    user_id: "demo-user",
+    author_name: "민수 브루어",
+    author_username: "minsu_brew",
+    bean_log_id: null,
+    title: "핸드드립 입문자용 10만원대 그라인더 추천 부탁드립니다!",
+    content:
+      "집에서 가볍게 브루잉 시작해 보려고 하는데요, 주로 산미 적은 고소한 원두 위주로 마실 예정입니다. 수동 그라인더 중에서 관리 편하고 가성비 좋은 모델 추천해 주실 수 있을까요?",
+    brew_method: "pour_over",
+    recipe: {
+      category: "question",
+    },
+    gear_tags: ["입문질문", "그라인더추천", "핸드드립"],
+    photos: [],
+    like_count: 11,
+    comment_count: 9,
+    created_at: "2026-12-26T20:15:00+09:00",
+  },
+  {
+    id: "post-6",
+    user_id: "demo-user-2",
+    author_name: "지연 로스터",
+    author_username: "jiyeon_roast",
+    bean_log_id: null,
+    title: "성수동 주말에 조용히 필터커피 마시기 좋은 로스터리 공유해요",
+    content:
+      "오픈 직후에 가면 바 자리에서 바리스타님께 원두 설명도 편하게 들을 수 있고, 에티오피아 내추럴이 특히 깔끔했습니다. 주말 오후엔 웨이팅이 좀 있어서 오전 방문 추천드려요!",
+    brew_method: "pour_over",
+    recipe: {
+      category: "review",
+    },
+    gear_tags: ["성수동카페", "로스터리", "필터커피"],
+    photos: [],
+    like_count: 23,
+    comment_count: 4,
+    created_at: "2026-12-25T13:20:00+09:00",
+  },
 ];
 
 export function buildSampleBeanMapStats(

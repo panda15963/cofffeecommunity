@@ -8,7 +8,8 @@ export async function GET(request: NextRequest) {
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
   const next = searchParams.get("next") ?? "/";
-  const safeNext = next.startsWith("/") ? next : "/";
+  const safeNext =
+    next.startsWith("/") && !next.startsWith("//") ? next : "/";
 
   const supabase = await createSupabaseServerClient();
   if (supabase) {

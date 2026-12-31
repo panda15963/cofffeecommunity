@@ -60,19 +60,24 @@ export const createCafeSchema = z.object({
 
 export const createHomeCafePostSchema = z.object({
   title: z.string().min(2, "제목을 2자 이상 입력해 주세요.").max(120),
-  content: z.string().min(5, "내용을 입력해 주세요.").max(2000),
-  brew_method: z.enum([
-    "pour_over",
-    "espresso",
-    "aeropress",
-    "french_press",
-    "cold_brew",
-    "moka_pot",
-    "syphon",
-  ]),
+  content: z.string().min(2, "내용을 2자 이상 입력해 주세요.").max(2000),
+  brew_method: z
+    .enum([
+      "pour_over",
+      "espresso",
+      "aeropress",
+      "french_press",
+      "cold_brew",
+      "moka_pot",
+      "syphon",
+    ])
+    .default("pour_over"),
   bean_log_id: z.string().optional().nullable(),
   gear_tags: z.array(z.string()).max(8),
   recipe: z.object({
+    category: z
+      .enum(["free", "question", "review", "gear", "recipe"])
+      .optional(),
     dose_g: z.number().positive().optional(),
     water_ml: z.number().positive().optional(),
     water_temp_c: z.number().min(1).max(100).optional(),

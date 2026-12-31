@@ -9,6 +9,42 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
+function detectInstalledApp(): boolean {
+  if (typeof window === "undefined") return false;
+
+  const displayModes = [
+    "(display-mode: standalone)",
+    "(display-mode: fullscreen)",
+    "(display-mode: minimal-ui)",
+    "(display-mode: window-controls-overlay)",
+  ];
+  if (displayModes.some((query) => window.matchMedia(query).matches)) {
+    return true;
+  }
+
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  if (nav.standalone === true) {
+    return true;
+  }
+
+  if (document.referrer.startsWith("android-app://")) {
+    return true;
+  }
+
+  const win = window as Window & {
+    ReactNativeWebView?: unknown;
+    Capacitor?: { isNativePlatform?: () => boolean };
+  };
+  if (
+    Boolean(win.ReactNativeWebView) ||
+    Boolean(win.Capacitor?.isNativePlatform?.())
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 export function InstallAppButton() {
   const { pick } = useLocale();
   const [deferredPrompt, setDeferredPrompt] =
@@ -25,11 +61,7 @@ export function InstallAppButton() {
       });
     }
 
-    const standalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone ===
-        true;
-
+    const standalone = detectInstalledApp();
     const ua = window.navigator.userAgent;
     const iosDevice = /iPhone|iPad|iPod/i.test(ua);
 
@@ -44,8 +76,17 @@ export function InstallAppButton() {
       setShowGuide(false);
     };
 
+    const standaloneQuery = window.matchMedia("(display-mode: standalone)");
+    const onDisplayModeChange = () => {
+      if (detectInstalledApp()) {
+        setIsInstalled(true);
+        setShowGuide(false);
+      }
+    };
+
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onAppInstalled);
+    standaloneQuery.addEventListener?.("change", onDisplayModeChange);
 
     // Sync initial flags in a microtask so React 19 set-state-in-effect stays clean
     queueMicrotask(() => {
@@ -56,6 +97,7 @@ export function InstallAppButton() {
     return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onAppInstalled);
+      standaloneQuery.removeEventListener?.("change", onDisplayModeChange);
     };
   }, []);
 
@@ -81,12 +123,9 @@ export function InstallAppButton() {
         onClick={() => void handleClick()}
         title={pick("스마트폰·PC에 BrewAtlas 앱 설치", "Install BrewAtlas App")}
         aria-label={pick("앱 설치", "Install App")}
-        className="inline-flex h-8 w-8 2xl:w-auto 2xl:px-2.5 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-caramel/35 bg-caramel/10 text-[11px] font-bold text-caramel transition hover:bg-caramel/20"
+        className="pwa-install-btn inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-caramel/35 bg-caramel/10 text-caramel transition hover:bg-caramel/20"
       >
-        <Download className="h-3.5 w-3.5 shrink-0" />
-        <span className="hidden 2xl:inline">
-          {pick("앱 설치", "Install")}
-        </span>
+        <Download className="h-4 w-4 shrink-0" />
       </button>
 
       {showGuide && (

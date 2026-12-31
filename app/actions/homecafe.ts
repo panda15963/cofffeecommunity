@@ -14,6 +14,7 @@ export interface PostCommentItem {
   post_id: string;
   user_id: string;
   author_name: string;
+  author_avatar_url?: string | null;
   content: string;
   created_at: string;
 }
@@ -34,6 +35,7 @@ export async function createHomeCafePostAction(input: {
     bean_log_id: input.bean_log_id ?? null,
     gear_tags: input.gear_tags,
     recipe: {
+      category: input.recipe.category,
       dose_g: input.recipe.dose_g,
       water_ml: input.recipe.water_ml,
       water_temp_c: input.recipe.water_temp_c,
@@ -86,7 +88,7 @@ export async function createHomeCafePostAction(input: {
       `
       id, user_id, bean_log_id, title, content, brew_method, recipe,
       gear_tags, photos, like_count, comment_count, created_at,
-      profiles:user_id (display_name, username),
+      profiles:user_id (display_name, username, avatar_url),
       bean_logs:bean_log_id (bean_name, roaster_name)
     `
     )
@@ -122,6 +124,10 @@ export async function createHomeCafePostAction(input: {
         "브루어",
       author_username:
         profile?.username ?? user.email?.split("@")[0] ?? "brewer",
+      author_avatar_url:
+        profile?.avatar_url ??
+        (user.user_metadata?.avatar_url as string | undefined) ??
+        null,
       bean_log_id: data.bean_log_id,
       bean_summary: bean ? `${bean.bean_name} · ${bean.roaster_name}` : undefined,
       title: data.title,
@@ -156,6 +162,7 @@ export async function updateHomeCafePostAction(
     bean_log_id: input.bean_log_id ?? null,
     gear_tags: input.gear_tags,
     recipe: {
+      category: input.recipe.category,
       dose_g: input.recipe.dose_g,
       water_ml: input.recipe.water_ml,
       water_temp_c: input.recipe.water_temp_c,
@@ -213,7 +220,7 @@ export async function updateHomeCafePostAction(
       `
       id, user_id, bean_log_id, title, content, brew_method, recipe,
       gear_tags, photos, like_count, comment_count, created_at,
-      profiles:user_id (display_name, username),
+      profiles:user_id (display_name, username, avatar_url),
       bean_logs:bean_log_id (bean_name, roaster_name)
     `
     )
@@ -249,6 +256,10 @@ export async function updateHomeCafePostAction(
         "브루어",
       author_username:
         profile?.username ?? user.email?.split("@")[0] ?? "brewer",
+      author_avatar_url:
+        profile?.avatar_url ??
+        (user.user_metadata?.avatar_url as string | undefined) ??
+        null,
       bean_log_id: data.bean_log_id,
       bean_summary: bean ? `${bean.bean_name} · ${bean.roaster_name}` : undefined,
       title: data.title,
@@ -437,7 +448,7 @@ export async function getPostCommentsAction(
     .select(
       `
       id, post_id, user_id, content, created_at,
-      profiles:user_id (display_name)
+      profiles:user_id (display_name, avatar_url)
     `
     )
     .eq("post_id", postId)
@@ -459,6 +470,7 @@ export async function getPostCommentsAction(
         post_id: row.post_id,
         user_id: row.user_id,
         author_name: profile?.display_name ?? "Coffee Brewer",
+        author_avatar_url: profile?.avatar_url ?? null,
         content: row.content,
         created_at: row.created_at,
       };
@@ -516,7 +528,7 @@ export async function addPostCommentAction(
     .select(
       `
       id, post_id, user_id, content, created_at,
-      profiles:user_id (display_name)
+      profiles:user_id (display_name, avatar_url)
     `
     )
     .single();
@@ -569,6 +581,10 @@ export async function addPostCommentAction(
         (user.user_metadata?.full_name as string | undefined) ??
         user.email?.split("@")[0] ??
         "내 댓글",
+      author_avatar_url:
+        profile?.avatar_url ??
+        (user.user_metadata?.avatar_url as string | undefined) ??
+        null,
       content: data.content,
       created_at: data.created_at,
     },

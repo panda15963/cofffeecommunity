@@ -102,6 +102,7 @@ export interface BeanLog {
   id: string;
   user_id: string;
   author_name: string;
+  author_avatar_url?: string | null;
   origin_id: string;
   origin_country_code: string;
   origin_country_ko: string;
@@ -157,6 +158,13 @@ export interface AppNotification {
   created_at: string;
 }
 
+export type CommunityBoardCategory =
+  | "free"
+  | "question"
+  | "review"
+  | "gear"
+  | "recipe";
+
 export interface BrewStep {
   at_sec: number;
   pour_ml: number;
@@ -164,6 +172,7 @@ export interface BrewStep {
 }
 
 export interface BrewRecipe {
+  category?: CommunityBoardCategory;
   dose_g?: number;
   water_ml?: number;
   water_temp_c?: number;
@@ -177,6 +186,7 @@ export interface HomeCafePost {
   user_id: string;
   author_name: string;
   author_username: string;
+  author_avatar_url?: string | null;
   bean_log_id: string | null;
   bean_summary?: string;
   title: string;

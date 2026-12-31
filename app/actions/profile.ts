@@ -16,7 +16,12 @@ const updateProfileSchema = z.object({
       "아이디는 영문 소문자, 숫자, 밑줄(_) 2~30자로 입력해 주세요."
     ),
   bio: z.string().trim().max(240).default(""),
-  avatar_url: z.string().url().optional().nullable(),
+  avatar_url: z
+    .string()
+    .url()
+    .refine((v) => /^https?:\/\//i.test(v), "올바른 이미지 URL을 입력해 주세요.")
+    .optional()
+    .nullable(),
   gear_list: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
 });
 
@@ -81,9 +86,11 @@ export async function updateProfileAction(
     };
   }
 
+  revalidatePath("/", "layout");
   revalidatePath("/profile");
   revalidatePath("/");
   revalidatePath("/beans");
+  revalidatePath(`/users/${user.id}`);
 
   return {
     ok: true,

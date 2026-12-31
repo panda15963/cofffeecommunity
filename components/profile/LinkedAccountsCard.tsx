@@ -11,12 +11,10 @@ import {
   Unlink,
 } from "lucide-react";
 import type { UserIdentity } from "@supabase/supabase-js";
-import { useLoginModal } from "@/components/auth/LoginModalContext";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 interface LinkedAccountsCardProps {
-  isSignedIn: boolean;
   userEmail?: string | null;
 }
 
@@ -44,15 +42,11 @@ function translateLinkError(raw: string, isEn: boolean): string {
   return raw;
 }
 
-export function LinkedAccountsCard({
-  isSignedIn,
-  userEmail,
-}: LinkedAccountsCardProps) {
-  const { openLoginModal } = useLoginModal();
+export function LinkedAccountsCard({ userEmail }: LinkedAccountsCardProps) {
   const { isEn, pick } = useLocale();
 
   const [identities, setIdentities] = useState<UserIdentity[]>([]);
-  const [loading, setLoading] = useState(isSignedIn);
+  const [loading, setLoading] = useState(true);
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -78,7 +72,6 @@ export function LinkedAccountsCard({
   }, []);
 
   useEffect(() => {
-    if (!isSignedIn) return;
     let active = true;
     const supabase = createSupabaseBrowserClient();
     if (!supabase) return;
@@ -92,33 +85,7 @@ export function LinkedAccountsCard({
     return () => {
       active = false;
     };
-  }, [isSignedIn]);
-
-  if (!isSignedIn) {
-    return (
-      <section className="rounded-3xl border border-border-subtle bg-surface p-6 shadow-xs space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-base font-bold text-espresso">
-            <Link2 className="h-4 w-4 text-caramel" />
-            {pick("연결된 로그인 계정", "Connected Sign-In Accounts")}
-          </h2>
-          <button
-            type="button"
-            onClick={openLoginModal}
-            className="rounded-full bg-espresso px-3.5 py-1.5 text-xs font-semibold text-amber-50 hover:bg-espresso/90"
-          >
-            {pick("로그인", "Sign In")}
-          </button>
-        </div>
-        <p className="text-xs text-[#7c6d63]">
-          {pick(
-            "로그인하면 Google, 카카오, 이메일 계정을 하나의 BrewAtlas 계정에 함께 연동할 수 있습니다.",
-            "Sign in to link Google, Kakao, and email login methods into one BrewAtlas account."
-          )}
-        </p>
-      </section>
-    );
-  }
+  }, []);
 
   const emailIdentity = identities.find((i) => i.provider === "email");
   const googleIdentity = identities.find((i) => i.provider === "google");

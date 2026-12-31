@@ -25,6 +25,7 @@ import { useLoginModal } from "@/components/auth/LoginModalContext";
 import { CountryFlag } from "@/components/ui/CountryFlag";
 import { ImageUploader } from "@/components/ui/ImageUploader";
 import { ReportButton } from "@/components/ui/ReportButton";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import {
   BEAN_INVENTORY_LABELS,
   BREW_METHOD_LABELS,
@@ -999,14 +1000,23 @@ export function BeanLogWorkbench({
             </div>
 
             <div className="mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-[#8a7c71]">
-              <span>
+              <span className="inline-flex items-center gap-1.5 min-w-0">
                 <Link
                   href={`/users/${log.user_id}`}
-                  className="font-semibold text-espresso hover:text-caramel hover:underline"
+                  className="inline-flex items-center gap-1.5 font-semibold text-espresso hover:text-caramel hover:underline min-w-0"
                 >
-                  {log.author_name}
-                </Link>{" "}
-                · {getBrewMethodLabel(log.brew_method, locale)}
+                  <UserAvatar
+                    src={log.author_avatar_url}
+                    name={log.author_name}
+                    size="xs"
+                    tone="muted"
+                    chars={1}
+                  />
+                  <span className="truncate">{log.author_name}</span>
+                </Link>
+                <span className="shrink-0">
+                  · {getBrewMethodLabel(log.brew_method, locale)}
+                </span>
               </span>
               <div className="flex items-center gap-2">
                 <span>{log.tasted_at}</span>

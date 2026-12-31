@@ -22,8 +22,10 @@ async function MainLayoutInner({ children }: { children: React.ReactNode }) {
       isDemoMode={isDemoMode}
       initialLocale={initialLocale}
       initialTheme={initialTheme}
+      initialIsSignedIn={adminAccess.isSignedIn}
       isAdmin={adminAccess.isAdmin}
       profileDisplayName={adminAccess.displayName}
+      profileAvatarUrl={adminAccess.avatarUrl}
     >
       {children}
     </AppShell>

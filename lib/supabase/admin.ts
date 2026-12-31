@@ -8,6 +8,7 @@ export interface AdminAccessResult {
   userId: string | null;
   email: string | null;
   displayName: string | null;
+  avatarUrl: string | null;
   role: "admin" | "user" | null;
 }
 
@@ -47,6 +48,7 @@ export async function getAdminAccess(): Promise<AdminAccessResult> {
       userId: null,
       email: null,
       displayName: null,
+      avatarUrl: null,
       role: null,
     };
   }
@@ -62,6 +64,7 @@ export async function getAdminAccess(): Promise<AdminAccessResult> {
       userId: null,
       email: null,
       displayName: null,
+      avatarUrl: null,
       role: null,
     };
   }
@@ -72,26 +75,34 @@ export async function getAdminAccess(): Promise<AdminAccessResult> {
 
   let dbRole: "admin" | "user" = "user";
   let displayName: string | null = null;
+  let avatarUrl: string | null =
+    (user.user_metadata?.avatar_url as string | undefined) ?? null;
   try {
     const { data: profile, error: profileErr } = await supabase
       .from("profiles")
-      .select("role, display_name")
+      .select("role, display_name, avatar_url")
       .eq("id", user.id)
       .maybeSingle();
 
     if (profileErr) {
       const { data: basicProfile } = await supabase
         .from("profiles")
-        .select("display_name")
+        .select("display_name, avatar_url")
         .eq("id", user.id)
         .maybeSingle();
       if (basicProfile?.display_name) {
         displayName = String(basicProfile.display_name);
       }
+      if (basicProfile?.avatar_url) {
+        avatarUrl = String(basicProfile.avatar_url);
+      }
       if (isEnvAdmin) dbRole = "admin";
     } else {
       if (profile?.display_name) {
         displayName = String(profile.display_name);
+      }
+      if (profile?.avatar_url) {
+        avatarUrl = String(profile.avatar_url);
       }
 
       if (profile?.role === "admin") {
@@ -119,6 +130,7 @@ export async function getAdminAccess(): Promise<AdminAccessResult> {
     userId: user.id,
     email,
     displayName,
+    avatarUrl,
     role: isAdmin ? "admin" : "user",
   };
 }

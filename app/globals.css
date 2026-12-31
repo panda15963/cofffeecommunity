@@ -227,3 +227,41 @@ html.dark .maplibregl-popup-content {
   padding: 4px 8px !important;
   color: #6e6056 !important;
 }
+
+/* Hide web PWA install trigger immediately when launched as an installed app */
+@media (display-mode: standalone),
+  (display-mode: fullscreen),
+  (display-mode: minimal-ui),
+  (display-mode: window-controls-overlay) {
+  .pwa-install-btn {
+    display: none !important;
+  }
+}
+
+/* Subtle equalizer bars for active Cafe Radio indicator */
+@keyframes radioEqPulse {
+  0%,
+  100% {
+    height: 6px;
+  }
+  50% {
+    height: 20px;
+  }
+}
+
+.radio-eq-bar {
+  height: 8px;
+  animation: radioEqPulse 0.9s ease-in-out infinite;
+}
+
+.radio-eq-1 {
+  animation-delay: 0ms;
+}
+
+.radio-eq-2 {
+  animation-delay: 220ms;
+}
+
+.radio-eq-3 {
+  animation-delay: 440ms;
+}

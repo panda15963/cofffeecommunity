@@ -36,14 +36,12 @@ const RECOMMENDED_GEAR = [
 
 interface ProfileEditorProps {
   initialProfile: ProfileEditableData;
-  isSignedIn: boolean;
   statsSlot: React.ReactNode;
   stampsSlot: React.ReactNode;
 }
 
 export function ProfileEditor({
   initialProfile,
-  isSignedIn,
   statsSlot,
   stampsSlot,
 }: ProfileEditorProps) {
@@ -165,10 +163,6 @@ export function ProfileEditor({
             <button
               type="button"
               onClick={() => {
-                if (!isSignedIn) {
-                  openLoginModal();
-                  return;
-                }
                 setEditing((v) => !v);
                 setFeedback(null);
               }}
@@ -373,7 +367,7 @@ export function ProfileEditor({
                 {pick("내 홈카페 장비 선반", "My Home Cafe Gear Shelf")}
               </h2>
             </div>
-            {isSignedIn && !editing && (
+            {!editing && (
               <button
                 type="button"
                 onClick={() => setEditing(true)}
@@ -406,8 +400,7 @@ export function ProfileEditor({
       </div>
 
       {/* Account Deletion (App Store / OAuth Compliance) */}
-      {isSignedIn && (
-        <section className="rounded-3xl border border-red-300/40 bg-surface p-5 shadow-xs space-y-3">
+      <section className="rounded-3xl border border-red-300/40 bg-surface p-5 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-red-600" />
@@ -476,8 +469,7 @@ export function ProfileEditor({
               )}
             </div>
           )}
-        </section>
-      )}
+      </section>
     </div>
   );
 }

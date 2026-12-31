@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BookOpen, Coffee, Globe2, MapPin } from "lucide-react";
 import { CafeCollectionsPanel } from "@/components/profile/CafeCollectionsPanel";
@@ -22,14 +23,6 @@ export const metadata: Metadata = {
   title: "마이 커피 여권",
 };
 
-const DEMO_GEAR = [
-  "Hario V60 02 Ceramic",
-  "Comandante C40 MK4",
-  "Fellow Stagg EKG",
-  "Flair 58",
-  "Acaia Lunar",
-];
-
 async function ProfileContent() {
   const cookieStore = await cookies();
   const locale: Locale =
@@ -39,16 +32,17 @@ async function ProfileContent() {
   const authRes = supabase ? await supabase.auth.getUser() : null;
   const user = authRes?.data.user ?? null;
 
-  const profileRes =
-    supabase && user
-      ? await supabase
-          .from("profiles")
-          .select("display_name, username, bio, avatar_url, gear_list")
-          .eq("id", user.id)
-          .maybeSingle()
-      : null;
+  if (!supabase || !user) {
+    redirect("/login?next=/profile");
+  }
 
-  const targetUserId = user?.id ?? "demo-user";
+  const profileRes = await supabase
+    .from("profiles")
+    .select("display_name, username, bio, avatar_url, gear_list")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const targetUserId = user.id;
 
   const [logsRes, personalMapRes, cafeCount, postsRes, userCollections] =
     await Promise.all([
@@ -74,35 +68,29 @@ async function ProfileContent() {
   );
 
   const displayName =
-    profileRes?.data?.display_name ??
-    (user?.user_metadata?.full_name as string | undefined) ??
-    user?.email?.split("@")[0] ??
-    (isEn ? "Minsu Brewer (Preview)" : "민수 브루어 (프리뷰)");
+    profileRes.data?.display_name ??
+    (user.user_metadata?.full_name as string | undefined) ??
+    user.email?.split("@")[0] ??
+    (isEn ? "Brewer" : "브루어");
 
   const username =
-    profileRes?.data?.username ?? user?.email?.split("@")[0] ?? "minsu_brew";
+    profileRes.data?.username ?? user.email?.split("@")[0] ?? "brewer";
 
   const bio =
-    profileRes?.data?.bio ||
-    (user
-      ? isEn
-        ? "Exploring global specialty coffee origins, cafes, and home-brewing recipes."
-        : "전 세계 원두와 카페, 나만의 홈카페 레시피를 기록하고 있습니다."
-      : isEn
-        ? "Sign in to save your coffee origin passport and home cafe gear."
-        : "로그인하면 나만의 원두 여권과 홈카페 장비가 Supabase 계정에 저장됩니다.");
+    profileRes.data?.bio ||
+    (isEn
+      ? "Exploring global specialty coffee origins, cafes, and home-brewing recipes."
+      : "전 세계 원두와 카페, 나만의 홈카페 레시피를 기록하고 있습니다.");
 
   const avatarUrl =
-    profileRes?.data?.avatar_url ??
-    (user?.user_metadata?.avatar_url as string | undefined) ??
+    profileRes.data?.avatar_url ??
+    (user.user_metadata?.avatar_url as string | undefined) ??
     null;
 
   const gearList =
-    profileRes?.data?.gear_list && profileRes.data.gear_list.length > 0
+    profileRes.data?.gear_list && profileRes.data.gear_list.length > 0
       ? profileRes.data.gear_list
-      : user
-        ? []
-        : DEMO_GEAR;
+      : [];
 
   const statsSlot = (
     <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -206,7 +194,6 @@ async function ProfileContent() {
           avatar_url: avatarUrl,
           gear_list: gearList,
         }}
-        isSignedIn={Boolean(user)}
         statsSlot={statsSlot}
         stampsSlot={stampsSlot}
       />
@@ -219,10 +206,7 @@ async function ProfileContent() {
 
       <CafeCollectionsPanel initialCollections={userCollections} />
 
-      <LinkedAccountsCard
-        isSignedIn={Boolean(user)}
-        userEmail={user?.email ?? null}
-      />
+      <LinkedAccountsCard userEmail={user.email ?? null} />
     </div>
   );
 }

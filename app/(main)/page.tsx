@@ -39,7 +39,7 @@ export default function HomePage() {
     <Suspense
       fallback={
         <div className="mx-auto max-w-7xl px-4 py-12 text-center text-sm text-[#7c6d63]">
-          홈카페 피드를 불러오는 중...
+          커피 커뮤니티 게시판을 불러오는 중...
         </div>
       }
     >

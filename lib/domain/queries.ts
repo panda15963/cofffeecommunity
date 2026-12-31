@@ -169,7 +169,7 @@ export async function getBeanLogs(): Promise<DataResult<BeanLog[]>> {
         process, roast_level, variety, flavor_notes, acidity, sweetness, body,
         balance, rating, brew_method, memo, photo_url, is_public, tasted_at,
         roasted_at, inventory_status, remaining_grams,
-        profiles:user_id (display_name),
+        profiles:user_id (display_name, avatar_url),
         coffee_origins:origin_id (country_code, country_name_ko, region_name_ko)
       `
       )
@@ -184,7 +184,7 @@ export async function getBeanLogs(): Promise<DataResult<BeanLog[]>> {
           id, user_id, origin_id, roastery_cafe_id, bean_name, roaster_name,
           process, roast_level, variety, flavor_notes, acidity, sweetness, body,
           balance, rating, brew_method, memo, photo_url, is_public, tasted_at,
-          profiles:user_id (display_name),
+          profiles:user_id (display_name, avatar_url),
           coffee_origins:origin_id (country_code, country_name_ko, region_name_ko)
         `
         )
@@ -215,6 +215,7 @@ export async function getBeanLogs(): Promise<DataResult<BeanLog[]>> {
         id: row.id,
         user_id: row.user_id,
         author_name: profile?.display_name ?? "Coffee Brewer",
+        author_avatar_url: profile?.avatar_url ?? null,
         origin_id: row.origin_id,
         origin_country_code: origin?.country_code ?? "ET",
         origin_country_ko: origin?.country_name_ko ?? "미지정",
@@ -478,7 +479,7 @@ export async function getHomeCafePosts(): Promise<DataResult<HomeCafePost[]>> {
         `
         id, user_id, bean_log_id, title, content, brew_method, recipe,
         gear_tags, photos, like_count, comment_count, created_at,
-        profiles:user_id (display_name, username),
+        profiles:user_id (display_name, username, avatar_url),
         bean_logs:bean_log_id (bean_name, roaster_name)
       `
       )
@@ -502,6 +503,7 @@ export async function getHomeCafePosts(): Promise<DataResult<HomeCafePost[]>> {
         user_id: row.user_id,
         author_name: profile?.display_name ?? "Coffee Brewer",
         author_username: profile?.username ?? "brewer",
+        author_avatar_url: profile?.avatar_url ?? null,
         bean_log_id: row.bean_log_id,
         bean_summary: bean
           ? `${bean.bean_name} · ${bean.roaster_name}`

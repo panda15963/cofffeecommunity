@@ -20,6 +20,8 @@ import {
 } from "@/components/auth/LoginModalContext";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { InstallAppButton } from "@/components/pwa/InstallAppButton";
+import { CafeRadioDock } from "@/components/radio/CafeRadioWidget";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { LocaleProvider, useLocale } from "@/lib/i18n/LocaleContext";
 import type { Locale } from "@/lib/i18n/translations";
 import {
@@ -29,11 +31,11 @@ import {
 } from "@/lib/theme/ThemeContext";
 
 const NAV_ITEMS = [
-  { href: "/", labelKo: "홈카페", labelEn: "Home Cafe", icon: Coffee },
-  { href: "/beans", labelKo: "원두 기록", labelEn: "Beans", icon: BookOpen },
-  { href: "/bean-map", labelKo: "원두 지도", labelEn: "Bean Map", icon: Globe2 },
-  { href: "/cafe-map", labelKo: "카페 지도", labelEn: "Cafe Map", icon: MapPin },
-  { href: "/profile", labelKo: "마이", labelEn: "Profile", icon: User },
+  { href: "/", labelKo: "커뮤니티", labelEn: "Community", icon: Coffee, requiresAuth: false },
+  { href: "/beans", labelKo: "원두 기록", labelEn: "Beans", icon: BookOpen, requiresAuth: false },
+  { href: "/bean-map", labelKo: "원두 지도", labelEn: "Bean Map", icon: Globe2, requiresAuth: false },
+  { href: "/cafe-map", labelKo: "카페 지도", labelEn: "Cafe Map", icon: MapPin, requiresAuth: false },
+  { href: "/profile", labelKo: "마이", labelEn: "Profile", icon: User, requiresAuth: true },
 ] as const;
 
 interface AppShellProps {
@@ -41,8 +43,10 @@ interface AppShellProps {
   isDemoMode: boolean;
   initialLocale?: Locale;
   initialTheme?: ThemeMode;
+  initialIsSignedIn?: boolean;
   isAdmin?: boolean;
   profileDisplayName?: string | null;
+  profileAvatarUrl?: string | null;
 }
 
 function AppShellInner({
@@ -50,11 +54,16 @@ function AppShellInner({
   isDemoMode,
   isAdmin,
   profileDisplayName,
+  profileAvatarUrl,
 }: AppShellProps) {
   const pathname = usePathname();
-  const { user, openLoginModal, signOut } = useLoginModal();
+  const { user, isSignedIn, openLoginModal, signOut } = useLoginModal();
   const { locale, setLocale, pick } = useLocale();
   const { isDark, toggleTheme } = useTheme();
+
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => !item.requiresAuth || isSignedIn
+  );
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -67,6 +76,11 @@ function AppShellInner({
     (user?.user_metadata?.name as string | undefined) ||
     user?.email?.split("@")[0] ||
     pick("브루어", "Brewer");
+
+  const userAvatarUrl =
+    profileAvatarUrl ||
+    (user?.user_metadata?.avatar_url as string | undefined) ||
+    null;
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
@@ -87,12 +101,12 @@ function AppShellInner({
             </div>
           </Link>
 
-          {/* Desktop 5-Tab Navigation */}
+          {/* Desktop Navigation */}
           <nav
             aria-label={pick("주요 메뉴", "Main Navigation")}
             className="hidden lg:flex shrink-0 items-center gap-1 rounded-full border border-border-subtle bg-surface p-1 shadow-xs"
           >
-            {NAV_ITEMS.map(({ href, labelKo, labelEn, icon: Icon }) => {
+            {visibleNavItems.map(({ href, labelKo, labelEn, icon: Icon }) => {
               const active = isActive(href);
               return (
                 <Link
@@ -170,7 +184,7 @@ function AppShellInner({
               </button>
             </div>
 
-            {user ? (
+            {isSignedIn ? (
               <div className="flex shrink-0 items-center gap-1.5">
                 {isAdmin && (
                   <Link
@@ -191,9 +205,13 @@ function AppShellInner({
                   title={userLabel}
                   className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-1.5 sm:px-2.5 text-xs font-semibold text-espresso hover:bg-surface-muted"
                 >
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-espresso text-[10px] text-amber-50">
-                    {userLabel.slice(0, 1).toUpperCase()}
-                  </span>
+                  <UserAvatar
+                    src={userAvatarUrl}
+                    name={userLabel}
+                    size="xs"
+                    tone="espresso"
+                    chars={1}
+                  />
                   <span className="hidden sm:inline-block max-w-[72px] xl:max-w-[90px] truncate align-middle">
                     {userLabel}
                   </span>
@@ -272,13 +290,20 @@ function AppShellInner({
         </div>
       </footer>
 
-      {/* Mobile / Tablet Bottom 5-Tab Bar (App-like UX) */}
+      {/* Persistent Bottom Cafe Radio Dock */}
+      <CafeRadioDock />
+
+      {/* Mobile / Tablet Bottom Tab Bar (App-like UX) */}
       <nav
         aria-label={pick("모바일 하단 메뉴", "Mobile Bottom Navigation")}
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-surface/95 backdrop-blur-md lg:hidden"
       >
-        <div className="grid grid-cols-5">
-          {NAV_ITEMS.map(({ href, labelKo, labelEn, icon: Icon }) => {
+        <div
+          className={`grid ${
+            visibleNavItems.length === 5 ? "grid-cols-5" : "grid-cols-4"
+          }`}
+        >
+          {visibleNavItems.map(({ href, labelKo, labelEn, icon: Icon }) => {
             const active = isActive(href);
             return (
               <Link
@@ -304,17 +329,23 @@ export function AppShell({
   isDemoMode,
   initialLocale = "ko",
   initialTheme = "light",
+  initialIsSignedIn = false,
   isAdmin = false,
   profileDisplayName = null,
+  profileAvatarUrl = null,
 }: AppShellProps) {
   return (
     <ThemeProvider initialTheme={initialTheme}>
       <LocaleProvider initialLocale={initialLocale}>
-        <LoginModalProvider isConfigured={!isDemoMode}>
+        <LoginModalProvider
+          isConfigured={!isDemoMode}
+          initialIsSignedIn={initialIsSignedIn}
+        >
           <AppShellInner
             isDemoMode={isDemoMode}
             isAdmin={isAdmin}
             profileDisplayName={profileDisplayName}
+            profileAvatarUrl={profileAvatarUrl}
           >
             {children}
           </AppShellInner>
