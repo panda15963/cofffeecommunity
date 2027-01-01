@@ -16,6 +16,12 @@ import { useLocale } from "@/lib/i18n/LocaleContext";
 import { resolveCanonicalAuthOrigin } from "@/lib/security/url";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
+interface BrewAtlasNativeWindow extends Window {
+  BrewAtlasNative?: {
+    openAuthTab?: (url: string) => void;
+  };
+}
+
 interface LinkedAccountsCardProps {
   userEmail?: string | null;
   isDomesticUser?: boolean;
@@ -109,6 +115,29 @@ export function LinkedAccountsCard({
     setBusyProvider(provider);
     setErrorMsg(null);
     setNotice(null);
+
+    const nativeBridge = (window as BrewAtlasNativeWindow).BrewAtlasNative;
+    if (typeof nativeBridge?.openAuthTab === "function") {
+      const { data, error } = await supabase.auth.linkIdentity({
+        provider,
+        options: {
+          redirectTo: "com.brewatlas.app://auth/callback?next=/profile",
+          skipBrowserRedirect: true,
+        },
+      });
+      if (error || !data?.url) {
+        setBusyProvider(null);
+        setErrorMsg(
+          error
+            ? translateLinkError(error.message, isEn)
+            : pick("소셜 연동 시작에 실패했습니다.", "Failed to start linking.")
+        );
+        return;
+      }
+      setBusyProvider(null);
+      nativeBridge.openAuthTab(data.url);
+      return;
+    }
 
     const authOrigin = resolveCanonicalAuthOrigin(window.location.origin);
     const { error } = await supabase.auth.linkIdentity({

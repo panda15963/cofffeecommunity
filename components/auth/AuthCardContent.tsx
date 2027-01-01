@@ -28,6 +28,12 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export type AuthMode = "signin" | "signup" | "reset";
 
+interface BrewAtlasNativeWindow extends Window {
+  BrewAtlasNative?: {
+    openAuthTab?: (url: string) => void;
+  };
+}
+
 interface AuthCardContentProps {
   isConfigured: boolean;
   isDomesticUser?: boolean;
@@ -174,6 +180,32 @@ export function AuthCardContent({
     setMessage("");
     const redirectNext = encodeURIComponent(redirectPath || "/");
     const intent = mode === "signup" ? "signup" : "signin";
+    const nativeBridge = (window as BrewAtlasNativeWindow).BrewAtlasNative;
+
+    if (typeof nativeBridge?.openAuthTab === "function") {
+      // Inside BrewAtlas Android APK: use Chrome Custom Tab + com.brewatlas.app:// deep-link
+      // so Google OAuth never blocks WebView (400 error) and returns directly into the app!
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: `com.brewatlas.app://auth/callback?next=${redirectNext}&intent=${intent}`,
+          skipBrowserRedirect: true,
+        },
+      });
+      if (error || !data?.url) {
+        setStatus("error");
+        setMessage(
+          error
+            ? translateAuthError(error.message, isEn)
+            : pick("소셜 로그인 URL 생성에 실패했습니다.", "Failed to start social login.")
+        );
+        return;
+      }
+      setStatus("idle");
+      nativeBridge.openAuthTab(data.url);
+      return;
+    }
+
     const authOrigin = resolveCanonicalAuthOrigin(window.location.origin);
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
