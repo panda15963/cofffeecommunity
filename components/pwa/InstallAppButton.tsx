@@ -16,10 +16,7 @@ declare global {
 }
 
 const PWA_LAUNCH_SESSION_KEY = "brewatlas_launched_pwa";
-const DEFAULT_ANDROID_APK_URL =
-  "https://github.com/panda15963/cofffeecommunity/releases/download/android-latest/BrewAtlas.apk";
-const ANDROID_APK_URL =
-  process.env.NEXT_PUBLIC_ANDROID_APK_URL?.trim() || DEFAULT_ANDROID_APK_URL;
+const ANDROID_APK_DOWNLOAD_PATH = "/api/download-apk";
 
 function detectAndroidDevice(): boolean {
   if (typeof window === "undefined") return false;
@@ -309,7 +306,7 @@ export function InstallAppButton() {
                 </p>
 
                 <a
-                  href={ANDROID_APK_URL}
+                  href={ANDROID_APK_DOWNLOAD_PATH}
                   download="BrewAtlas.apk"
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-caramel py-3 text-xs font-bold text-white shadow-xs transition hover:bg-[#9c4c13]"
                 >
