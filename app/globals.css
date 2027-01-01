@@ -228,13 +228,6 @@ html.dark .maplibregl-popup-content {
   color: #6e6056 !important;
 }
 
-/* Hide web PWA install trigger immediately when launched as an installed standalone PWA */
-@media (display-mode: standalone), (display-mode: window-controls-overlay) {
-  .pwa-install-btn {
-    display: none !important;
-  }
-}
-
 /* Subtle equalizer bars for active Cafe Radio indicator */
 @keyframes radioEqPulse {
   0%,

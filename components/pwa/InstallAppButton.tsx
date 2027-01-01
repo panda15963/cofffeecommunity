@@ -9,8 +9,50 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
+const INAPP_SESSION_KEY = "brewatlas_android_inapp";
+
+function detectAndroidInAppBrowser(): boolean {
+  if (typeof window === "undefined") return false;
+  const ua = window.navigator.userAgent;
+  const isAndroid = /Android/i.test(ua);
+  if (!isAndroid) return false;
+
+  try {
+    if (window.sessionStorage.getItem(INAPP_SESSION_KEY) === "1") {
+      return true;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+
+  const matchedUa =
+    /(KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|Whale|; wv\))/i.test(
+      ua
+    );
+  const matchedCustomTabReferrer =
+    document.referrer.startsWith("android-app://") &&
+    !document.referrer.startsWith("android-app://com.android.chrome") &&
+    !document.referrer.startsWith("android-app://com.brewatlas");
+
+  if (matchedUa || matchedCustomTabReferrer) {
+    try {
+      window.sessionStorage.setItem(INAPP_SESSION_KEY, "1");
+    } catch {
+      // Ignore storage access errors
+    }
+    return true;
+  }
+
+  return false;
+}
+
 function detectInstalledApp(): boolean {
   if (typeof window === "undefined") return false;
+
+  // Never treat Android in-app browsers / Chrome Custom Tabs as an installed PWA
+  if (detectAndroidInAppBrowser()) {
+    return false;
+  }
 
   const displayModes = [
     "(display-mode: standalone)",
@@ -25,7 +67,7 @@ function detectInstalledApp(): boolean {
     return true;
   }
 
-  // Only treat our own native Android TWA package as installed (NOT KakaoTalk/Naver/other app referrers!)
+  // Only treat our own native Android TWA package as installed
   if (document.referrer.startsWith("android-app://com.brewatlas")) {
     return true;
   }
@@ -37,29 +79,6 @@ function detectInstalledApp(): boolean {
   if (
     Boolean(win.ReactNativeWebView) ||
     Boolean(win.Capacitor?.isNativePlatform?.())
-  ) {
-    return true;
-  }
-
-  return false;
-}
-
-function detectAndroidInAppBrowser(): boolean {
-  if (typeof window === "undefined") return false;
-  const ua = window.navigator.userAgent;
-  const isAndroid = /Android/i.test(ua);
-  if (!isAndroid) return false;
-
-  if (
-    /(KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|Whale|; wv\))/i.test(ua)
-  ) {
-    return true;
-  }
-
-  // Links opened from Android apps (KakaoTalk, Gmail, Discord, etc.) via Chrome Custom Tabs
-  if (
-    document.referrer.startsWith("android-app://") &&
-    !document.referrer.startsWith("android-app://com.android.chrome")
   ) {
     return true;
   }
