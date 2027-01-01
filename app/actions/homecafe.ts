@@ -406,7 +406,10 @@ export async function togglePostLikeAction(
           actor_id: user.id,
           type: "like",
           post_id: postId,
-          message: `${actorName}님이 "${targetPost.title}" 레시피를 좋아합니다.`,
+          message: `${actorName}님이 "${String(targetPost.title ?? "").slice(0, 80)}" 게시글을 좋아합니다.`.slice(
+            0,
+            195
+          ),
         });
       }
     } catch {
@@ -423,6 +426,13 @@ export async function toggleBookmarkAction(
   targetId: string,
   currentlySaved: boolean
 ): Promise<ActionResult<{ saved: boolean }>> {
+  if (
+    targetType !== "cafe" &&
+    targetType !== "bean_log" &&
+    targetType !== "homecafe_post"
+  ) {
+    return { ok: false, error: "올바르지 않은 북마크 대상입니다." };
+  }
   if (!UUID_REGEX.test(targetId)) {
     return { ok: true, demoOnly: true, data: { saved: !currentlySaved } };
   }
@@ -593,7 +603,10 @@ export async function addPostCommentAction(
         actor_id: user.id,
         type: "comment",
         post_id: postId,
-        message: `${actorName}님이 "${targetPost.title}"에 댓글을 남겼습니다.`,
+        message: `${actorName}님이 "${String(targetPost.title ?? "").slice(0, 80)}"에 댓글을 남겼습니다.`.slice(
+          0,
+          195
+        ),
       });
     }
   } catch {

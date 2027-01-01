@@ -3,6 +3,7 @@ import {
   GLOBAL_COFFEE_FARMS,
   type CoffeeFarm,
 } from "@/lib/domain/global-coffee-farms";
+import { sanitizeHttpUrl } from "@/lib/security/url";
 
 interface OverpassElement {
   id: number;
@@ -39,7 +40,12 @@ export async function GET(request: NextRequest) {
     !Number.isFinite(rawSouth) ||
     !Number.isFinite(rawWest) ||
     !Number.isFinite(rawNorth) ||
-    !Number.isFinite(rawEast)
+    !Number.isFinite(rawEast) ||
+    rawSouth < -90 ||
+    rawNorth > 90 ||
+    rawWest < -180 ||
+    rawEast > 180 ||
+    rawSouth > rawNorth
   ) {
     return NextResponse.json(
       { error: "유효한 지도 좌표 범위가 필요합니다." },
@@ -143,7 +149,9 @@ export async function GET(request: NextRequest) {
           description:
             tags.description ||
             "OpenStreetMap 실시간 지리 데이터에서 탐색된 실제 커피 재배 농장·플랜테이션입니다. 위성 지도 모드로 전환하면 실제 경작 지형을 자세히 볼 수 있습니다.",
-          website_url: tags.website || tags["contact:website"] || null,
+          website_url: sanitizeHttpUrl(
+            tags.website || tags["contact:website"] || null
+          ),
         });
       }
 

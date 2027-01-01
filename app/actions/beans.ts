@@ -9,6 +9,7 @@ import type {
   ProcessMethod,
   RoastLevel,
 } from "@/lib/domain/types";
+import { sanitizeHttpUrl } from "@/lib/security/url";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ActionResult } from "./cafes";
 
@@ -96,7 +97,7 @@ export async function createBeanLogAction(
     rating: parsed.data.rating,
     brew_method: parsed.data.brew_method,
     memo: parsed.data.memo,
-    photo_url: parsed.data.photo_url ?? null,
+    photo_url: sanitizeHttpUrl(parsed.data.photo_url),
     is_public: parsed.data.is_public,
     tasted_at: parsed.data.tasted_at,
   };
@@ -274,7 +275,7 @@ export async function updateBeanLogAction(
     rating: parsed.data.rating,
     brew_method: parsed.data.brew_method,
     memo: parsed.data.memo,
-    photo_url: parsed.data.photo_url ?? null,
+    photo_url: sanitizeHttpUrl(parsed.data.photo_url),
     is_public: parsed.data.is_public,
     tasted_at: parsed.data.tasted_at,
   };

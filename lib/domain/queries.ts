@@ -199,8 +199,12 @@ export async function getBeanLogs(): Promise<DataResult<BeanLog[]>> {
       error = fallback.error;
     }
 
-    if (error || !data || data.length === 0) {
-      return { data: SAMPLE_BEAN_LOGS, source: "demo" };
+    if (error || !data) {
+      return { data: [], source: "supabase" };
+    }
+
+    if (data.length === 0) {
+      return { data: [], source: "supabase" };
     }
 
     const mapped: BeanLog[] = data.map((row) => {
@@ -247,7 +251,7 @@ export async function getBeanLogs(): Promise<DataResult<BeanLog[]>> {
 
     return { data: mapped, source: "supabase" };
   } catch {
-    return { data: SAMPLE_BEAN_LOGS, source: "demo" };
+    return { data: [], source: "supabase" };
   }
 }
 
@@ -410,7 +414,21 @@ export async function getBeanMapStats(
     });
 
     if (error || !data || data.length === 0) {
-      return { data: buildSampleBeanMapStats(Boolean(userId)), source: "demo" };
+      const zeroedAtlas: BeanMapOriginStat[] = SAMPLE_ORIGINS.map((origin) => ({
+        origin_id: origin.id,
+        country_code: origin.country_code,
+        country_name: origin.country_name,
+        country_name_ko: origin.country_name_ko,
+        region_name: origin.region_name,
+        region_name_ko: origin.region_name_ko,
+        latitude: origin.latitude,
+        longitude: origin.longitude,
+        altitude_range: origin.altitude_range,
+        log_count: 0,
+        avg_rating: 0,
+        top_flavors: origin.characteristic_notes,
+      }));
+      return { data: zeroedAtlas, source: "supabase" };
     }
 
     const mappedStats: BeanMapOriginStat[] = data.map(
@@ -487,7 +505,7 @@ export async function getHomeCafePosts(): Promise<DataResult<HomeCafePost[]>> {
       .limit(50);
 
     if (error || !data || data.length === 0) {
-      return { data: SAMPLE_HOMECAFE_POSTS, source: "demo" };
+      return { data: [], source: "supabase" };
     }
 
     const mapped: HomeCafePost[] = data.map((row) => {
@@ -522,7 +540,7 @@ export async function getHomeCafePosts(): Promise<DataResult<HomeCafePost[]>> {
 
     return { data: mapped, source: "supabase" };
   } catch {
-    return { data: SAMPLE_HOMECAFE_POSTS, source: "demo" };
+    return { data: [], source: "supabase" };
   }
 }
 

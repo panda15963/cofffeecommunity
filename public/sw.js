@@ -39,7 +39,9 @@ self.addEventListener("fetch", (event) => {
   // Network-first for HTML navigations so fresh data & auth always work
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match("/") || Response.error())
+      fetch(request).catch(() =>
+        caches.match("/").then((cached) => cached ?? Response.error())
+      )
     );
     return;
   }

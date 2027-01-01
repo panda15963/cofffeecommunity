@@ -62,7 +62,10 @@ export async function toggleFollowUserAction(
         user_id: targetUserId,
         actor_id: user.id,
         type: "follow",
-        message: `${actorName}님이 회원님을 팔로우하기 시작했습니다.`,
+        message: `${actorName}님이 회원님을 팔로우하기 시작했습니다.`.slice(
+          0,
+          195
+        ),
       });
     } catch {
       // ignore if notifications table not migrated yet
