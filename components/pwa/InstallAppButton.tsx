@@ -208,19 +208,25 @@ export function InstallAppButton() {
     window.location.href = `intent://${target}#Intent;scheme=https;package=com.android.chrome;end`;
   }
 
-  async function handleClick() {
+  async function triggerNativeInstall(): Promise<boolean> {
     const promptEvent = deferredPrompt ?? window.__brewInstallPrompt ?? null;
-    if (promptEvent) {
-      await promptEvent.prompt();
-      const choice = await promptEvent.userChoice;
-      if (choice.outcome === "accepted") {
-        setIsInstalled(true);
-      }
-      window.__brewInstallPrompt = null;
-      setDeferredPrompt(null);
-      return;
+    if (!promptEvent) return false;
+    await promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    if (choice.outcome === "accepted") {
+      setIsInstalled(true);
+      setShowGuide(false);
     }
-    setShowGuide(true);
+    window.__brewInstallPrompt = null;
+    setDeferredPrompt(null);
+    return true;
+  }
+
+  async function handleClick() {
+    const triggered = await triggerNativeInstall();
+    if (!triggered) {
+      setShowGuide(true);
+    }
   }
 
   return (
@@ -228,11 +234,21 @@ export function InstallAppButton() {
       <button
         type="button"
         onClick={() => void handleClick()}
-        title={pick("스마트폰·PC에 BrewAtlas 앱 설치", "Install BrewAtlas App")}
+        title={
+          deferredPrompt
+            ? pick("클릭해서 바로 BrewAtlas 앱 설치", "Tap to install BrewAtlas now")
+            : pick("스마트폰·PC에 BrewAtlas 앱 설치", "Install BrewAtlas App")
+        }
         aria-label={pick("앱 설치", "Install App")}
-        className="pwa-install-btn inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-caramel/35 bg-caramel/10 text-caramel transition hover:bg-caramel/20"
+        className="pwa-install-btn relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-caramel/35 bg-caramel/10 text-caramel transition hover:bg-caramel/20"
       >
         <Download className="h-4 w-4 shrink-0" />
+        {deferredPrompt && (
+          <span
+            aria-hidden="true"
+            className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-background"
+          />
+        )}
       </button>
 
       {showGuide && (
@@ -272,7 +288,24 @@ export function InstallAppButton() {
               </div>
             </div>
 
-            {isIos ? (
+            {deferredPrompt ? (
+              <div className="space-y-3">
+                <p className="rounded-2xl bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">
+                  {pick(
+                    "설치 준비가 완료되었습니다! 아래 버튼을 누르면 바로 BrewAtlas 앱이 다운로드 및 설치됩니다.",
+                    "Ready to install! Tap below to download and install BrewAtlas immediately."
+                  )}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void triggerNativeInstall()}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-caramel py-3 text-xs font-bold text-white shadow-xs transition hover:bg-[#9c4c13]"
+                >
+                  <Download className="h-4 w-4" />
+                  {pick("지금 바로 BrewAtlas 설치하기", "Install BrewAtlas Now")}
+                </button>
+              </div>
+            ) : isIos ? (
               <ol className="space-y-2 rounded-2xl bg-background p-4 text-xs text-espresso list-decimal list-inside">
                 <li>
                   {pick(
