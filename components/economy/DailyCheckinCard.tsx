@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -28,15 +28,19 @@ export function DailyCheckinCard({ initialSnapshot }: DailyCheckinCardProps) {
   const router = useRouter();
   const { openLoginModal } = useLoginModal();
   const { isEn, pick } = useLocale();
-  const [snapshot, setSnapshot] = useState<BeanEconomySnapshot | null>(
-    initialSnapshot
-  );
+  const [snapshotOverride, setSnapshotOverride] = useState<{
+    base: BeanEconomySnapshot | null;
+    value: BeanEconomySnapshot | null;
+  } | null>(null);
+  const snapshot =
+    snapshotOverride && snapshotOverride.base === initialSnapshot
+      ? snapshotOverride.value
+      : initialSnapshot;
+  const setSnapshot = (next: BeanEconomySnapshot | null) => {
+    setSnapshotOverride({ base: initialSnapshot, value: next });
+  };
   const [checkingIn, setCheckingIn] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSnapshot(initialSnapshot);
-  }, [initialSnapshot]);
 
   if (!snapshot) {
     return (

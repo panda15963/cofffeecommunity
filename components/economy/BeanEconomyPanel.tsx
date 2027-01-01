@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Award,
@@ -34,17 +34,23 @@ interface BeanEconomyPanelProps {
 export function BeanEconomyPanel({ initialSnapshot }: BeanEconomyPanelProps) {
   const router = useRouter();
   const { isEn, pick } = useLocale();
-  const [snapshot, setSnapshot] = useState<BeanEconomySnapshot>(initialSnapshot);
+  const [snapshotOverride, setSnapshotOverride] = useState<{
+    base: BeanEconomySnapshot;
+    value: BeanEconomySnapshot;
+  } | null>(null);
+  const snapshot =
+    snapshotOverride && snapshotOverride.base === initialSnapshot
+      ? snapshotOverride.value
+      : initialSnapshot;
+  const setSnapshot = (next: BeanEconomySnapshot) => {
+    setSnapshotOverride({ base: initialSnapshot, value: next });
+  };
   const [checkingIn, setCheckingIn] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err";
     text: string;
   } | null>(null);
-
-  useEffect(() => {
-    setSnapshot(initialSnapshot);
-  }, [initialSnapshot]);
 
   const equippedItem = getShopItemById(snapshot.equippedBadgeId);
 
