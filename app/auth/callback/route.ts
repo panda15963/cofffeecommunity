@@ -41,11 +41,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
   }
 
-  // Password recovery links go directly to /reset-password without OAuth onboarding checks
-  if (type === "recovery" || safeNext === "/reset-password") {
-    return NextResponse.redirect(`${origin}/reset-password`);
-  }
-
   // Only inspect OAuth signup/signin separation when `code` exchange occurred
   if (code) {
     const {

@@ -4,14 +4,23 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  Copy,
   Eye,
   EyeOff,
+  KeyRound,
   Lock,
   Mail,
+  ShieldCheck,
+  Sparkles,
   User as UserIcon,
   UserPlus,
 } from "lucide-react";
+import {
+  registerEmailAccountAction,
+  resetPasswordWithRecoveryCodeAction,
+} from "@/app/actions/passwordRecovery";
 import type { RegionSource } from "@/lib/geo/region";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -52,8 +61,13 @@ function translateAuthError(raw: string, isEn: boolean): string {
   }
   if (msg.includes("password should be at least")) {
     return isEn
-      ? "Password must be at least 6 characters."
-      : "비밀번호는 6자 이상으로 입력해 주세요.";
+      ? "Password must be at least 8 characters."
+      : "비밀번호는 8자 이상으로 입력해 주세요.";
+  }
+  if (msg.includes("error sending confirmation email")) {
+    return isEn
+      ? "Email delivery is currently unavailable. Please use social sign-in or try again."
+      : "인증 메일 발송 서버가 응답하지 않습니다. 소셜 로그인을 이용하거나 다시 시도해 주세요.";
   }
   if (msg.includes("rate limit") || msg.includes("too many requests")) {
     return isEn
@@ -86,6 +100,18 @@ export function AuthCardContent({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [issuedRecoveryCode, setIssuedRecoveryCode] = useState<string | null>(
+    null
+  );
+  const [recoveryContext, setRecoveryContext] = useState<
+    "signup" | "reset" | null
+  >(null);
+  const [pendingSignIn, setPendingSignIn] = useState<{
+    email: string;
+    password: string;
+  } | null>(null);
+  const [copiedRecoveryCode, setCopiedRecoveryCode] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -102,7 +128,7 @@ export function AuthCardContent({
           )
         : "";
 
-  const [status, setStatus] = useState<"idle" | "loading" | "sent" | "error">(
+  const [status, setStatus] = useState<"idle" | "loading" | "error">(
     initialBannerMessage ? "error" : "idle"
   );
   const [message, setMessage] = useState(initialBannerMessage);
@@ -111,6 +137,21 @@ export function AuthCardContent({
     setMode(nextMode);
     setStatus("idle");
     setMessage("");
+    setIssuedRecoveryCode(null);
+    setRecoveryContext(null);
+    setPendingSignIn(null);
+    setCopiedRecoveryCode(false);
+  }
+
+  async function handleCopyIssuedCode() {
+    if (!issuedRecoveryCode) return;
+    try {
+      await navigator.clipboard.writeText(issuedRecoveryCode);
+      setCopiedRecoveryCode(true);
+      window.setTimeout(() => setCopiedRecoveryCode(false), 2200);
+    } catch {
+      // Ignore clipboard failure
+    }
   }
 
   async function handleOAuth(provider: "google" | "kakao") {
@@ -185,12 +226,12 @@ export function AuthCardContent({
       return;
     }
 
-    if (password.length < 6) {
+    if (password.length < 8) {
       setStatus("error");
       setMessage(
         pick(
-          "비밀번호는 6자 이상으로 입력해 주세요.",
-          "Password must be at least 6 characters."
+          "비밀번호는 8자 이상으로 입력해 주세요.",
+          "Password must be at least 8 characters."
         )
       );
       return;
@@ -222,75 +263,127 @@ export function AuthCardContent({
     if (!supabase) return;
 
     setStatus("loading");
-    const redirectNext = encodeURIComponent(redirectPath || "/");
-    const { data, error } = await supabase.auth.signUp({
+
+    // Register via server action (no SMTP confirmation email needed; issues one-time recovery code atomically)
+    const regRes = await registerEmailAccountAction({
+      nickname: trimmedNickname,
       email: trimmedEmail,
       password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${redirectNext}`,
-        data: {
-          full_name: trimmedNickname,
-          name: trimmedNickname,
-        },
-      },
+      agreeTerms: true,
     });
 
-    if (error) {
-      setStatus("error");
-      setMessage(translateAuthError(error.message, isEn));
-      return;
-    }
-
-    // Supabase returns empty identities array when email already exists (with confirmation enabled)
-    if (data.user && data.user.identities && data.user.identities.length === 0) {
+    if (!regRes.ok || !regRes.data) {
       setStatus("error");
       setMessage(
-        pick(
-          "이미 가입된 이메일입니다. 로그인 탭에서 로그인해 주세요.",
-          "This email is already registered. Please sign in instead."
-        )
+        regRes.error ??
+          pick("회원가입 처리 중 오류가 발생했습니다.", "Failed to create account.")
       );
       return;
     }
 
-    if (data.session) {
-      setStatus("idle");
+    // Show the 1-time recovery code BEFORE signing in so the login modal never auto-closes prematurely
+    setStatus("idle");
+    setPendingSignIn({ email: trimmedEmail, password });
+    setPassword("");
+    setConfirmPassword("");
+    setIssuedRecoveryCode(regRes.data.recoveryCode);
+    setRecoveryContext("signup");
+  }
+
+  async function handleCompleteRecoveryStep() {
+    if (recoveryContext === "reset") {
+      switchMode("signin");
+      return;
+    }
+
+    const creds = pendingSignIn;
+    if (!creds) {
+      setIssuedRecoveryCode(null);
+      setRecoveryContext(null);
       onSuccess?.();
       return;
     }
 
-    setStatus("sent");
-    setMessage(
-      pick(
-        "회원가입이 완료되었습니다! 입력하신 이메일로 인증 메일을 보냈습니다. 메일의 확인 링크를 누르면 바로 로그인됩니다.",
-        "Sign-up complete! Please check your email inbox and click the verification link to sign in."
-      )
-    );
-  }
-
-  async function handleResetPassword(e: React.FormEvent) {
-    e.preventDefault();
     const supabase = createSupabaseBrowserClient();
-    if (!supabase) return;
+    if (!supabase) {
+      setIssuedRecoveryCode(null);
+      setRecoveryContext(null);
+      setPendingSignIn(null);
+      onSuccess?.();
+      return;
+    }
 
     setStatus("loading");
     setMessage("");
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password&type=recovery`,
+    const { error } = await supabase.auth.signInWithPassword({
+      email: creds.email,
+      password: creds.password,
     });
 
     if (error) {
       setStatus("error");
       setMessage(translateAuthError(error.message, isEn));
-    } else {
-      setStatus("sent");
+      return;
+    }
+
+    setStatus("idle");
+    setPendingSignIn(null);
+    setIssuedRecoveryCode(null);
+    setRecoveryContext(null);
+    onSuccess?.();
+  }
+
+  async function handleResetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setMessage("");
+
+    if (password.length < 8) {
+      setStatus("error");
       setMessage(
         pick(
-          "비밀번호 재설정 링크를 이메일로 보냈습니다. 메일함을 확인해 주세요.",
-          "Password reset instructions have been sent to your email."
+          "새 비밀번호는 8자 이상으로 입력해 주세요.",
+          "New password must be at least 8 characters."
         )
       );
+      return;
     }
+
+    if (password !== confirmPassword) {
+      setStatus("error");
+      setMessage(
+        pick(
+          "새 비밀번호와 확인 비밀번호가 일치하지 않습니다.",
+          "Passwords do not match."
+        )
+      );
+      return;
+    }
+
+    setStatus("loading");
+    const res = await resetPasswordWithRecoveryCodeAction({
+      email: email.trim(),
+      recoveryCode: recoveryCode.trim(),
+      newPassword: password,
+    });
+
+    if (!res.ok || !res.data) {
+      setStatus("error");
+      setMessage(
+        res.error ??
+          pick(
+            "이메일 또는 보안 복구 코드가 올바르지 않습니다.",
+            "Invalid email or recovery code."
+          )
+      );
+      return;
+    }
+
+    setStatus("idle");
+    setPassword("");
+    setConfirmPassword("");
+    setRecoveryCode("");
+    setIssuedRecoveryCode(res.data.nextRecoveryCode);
+    setRecoveryContext("reset");
   }
 
   if (!isConfigured) {
@@ -332,6 +425,78 @@ export function AuthCardContent({
     );
   }
 
+  // One-time Recovery Code Reveal Step (shown after email sign-up or recovery-code password reset)
+  if (issuedRecoveryCode) {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-2xl border border-origin/35 bg-origin/10 p-4 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-origin">
+            <ShieldCheck className="h-4 w-4 shrink-0" />
+            {recoveryContext === "reset"
+              ? pick(
+                  "비밀번호가 변경되었습니다! 새 복구 코드를 보관하세요",
+                  "Password Reset! Save Your New Recovery Code"
+                )
+              : pick(
+                  "가입 완료! 1회용 보안 복구 코드가 발급되었습니다",
+                  "Account Created! Save Your Recovery Code"
+                )}
+          </div>
+          <p className="text-[11px] leading-relaxed text-[#5f5248]">
+            {pick(
+              "이메일 발송 없이 비밀번호를 즉시 복구할 때 사용하는 전용 코드입니다. 이 창을 닫으면 다시 확인할 수 없으니 메모장에 안전하게 복사해 두세요.",
+              "Use this code to reset your password anytime without emails. It is shown only once—copy and store it safely now."
+            )}
+          </p>
+
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border-subtle bg-surface px-3.5 py-2.5">
+            <code className="font-mono text-sm font-extrabold tracking-wider text-espresso">
+              {issuedRecoveryCode}
+            </code>
+            <button
+              type="button"
+              onClick={() => void handleCopyIssuedCode()}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-espresso px-2.5 py-1 text-[11px] font-bold text-amber-50 hover:bg-espresso/90"
+            >
+              {copiedRecoveryCode ? (
+                <>
+                  <Check className="h-3 w-3 text-emerald-300" />
+                  {pick("복사됨", "Copied")}
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3 w-3" />
+                  {pick("복사", "Copy")}
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {status === "error" && message && (
+          <div className="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-xs text-red-900">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{message}</span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          disabled={status === "loading"}
+          onClick={() => void handleCompleteRecoveryStep()}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-espresso px-4 py-3 text-xs font-bold text-amber-50 transition hover:bg-espresso/90 disabled:opacity-60"
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          {status === "loading"
+            ? pick("로그인 중...", "Signing in...")
+            : recoveryContext === "reset"
+              ? pick("복구 코드 보관 완료 · 새 비밀번호로 로그인", "Saved · Sign In Now")
+              : pick("복구 코드 보관 완료 · BrewAtlas 시작하기", "Saved · Enter BrewAtlas")}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {/* Primary Tabs: Sign In / Sign Up */}
@@ -360,56 +525,68 @@ export function AuthCardContent({
         </button>
       </div>
 
-      {/* Social OAuth Buttons (Domestic KR: Google + Kakao, Overseas: Google only) */}
+      {/* Social OAuth Buttons (Recommended primary entry — no password to forget!) */}
       {(mode === "signin" || mode === "signup") && (
         <>
-          <div
-            className={
-              showKakao ? "grid grid-cols-2 gap-2" : "grid grid-cols-1"
-            }
-          >
-            <button
-              type="button"
-              onClick={() => handleOAuth("google")}
-              disabled={status === "loading"}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-white px-3 py-2.5 text-xs font-semibold text-espresso transition hover:bg-surface-muted disabled:opacity-60"
-            >
-              {mode === "signup"
-                ? pick(
-                    showKakao ? "Google로 가입" : "Google 계정으로 가입",
-                    "Sign up with Google"
-                  )
-                : pick(
-                    showKakao ? "Google 로그인" : "Google 계정으로 로그인",
-                    "Continue with Google"
-                  )}
-            </button>
+          <div className="rounded-2xl border border-caramel/25 bg-caramel/6 p-3 space-y-2.5">
+            <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-caramel">
+              <Sparkles className="h-3 w-3" />
+              <span>
+                {pick(
+                  "추천 · 비밀번호 분실 걱정 없는 소셜 간편 시작",
+                  "Recommended · Instant sign-in with no password to forget"
+                )}
+              </span>
+            </div>
 
-            {showKakao && (
+            <div
+              className={
+                showKakao ? "grid grid-cols-2 gap-2" : "grid grid-cols-1"
+              }
+            >
               <button
                 type="button"
-                onClick={() => handleOAuth("kakao")}
+                onClick={() => handleOAuth("google")}
                 disabled={status === "loading"}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-[#FEE500] px-3 py-2.5 text-xs font-semibold text-[#191919] transition hover:brightness-95 disabled:opacity-60"
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-white px-3 py-2.5 text-xs font-semibold text-espresso shadow-2xs transition hover:bg-surface-muted disabled:opacity-60"
               >
                 {mode === "signup"
-                  ? pick("카카오로 가입", "Sign up · Kakao")
-                  : pick("카카오 로그인", "Kakao")}
+                  ? pick(
+                      showKakao ? "Google로 가입" : "Google 계정으로 가입",
+                      "Sign up with Google"
+                    )
+                  : pick(
+                      showKakao ? "Google 로그인" : "Google 계정으로 로그인",
+                      "Continue with Google"
+                    )}
               </button>
-            )}
-          </div>
 
-          <p className="text-center text-[11px] text-[#8a7c71]">
-            {mode === "signup"
-              ? pick(
-                  "소셜 인증 후 닉네임 설정과 약관 동의를 거쳐 가입이 완료됩니다.",
-                  "After social auth, you'll choose a nickname & confirm terms."
-                )
-              : pick(
-                  "가입된 소셜 계정만 로그인됩니다. 처음이라면 회원가입 탭을 이용해 주세요.",
-                  "Existing members only. New users please use the Sign Up tab."
-                )}
-          </p>
+              {showKakao && (
+                <button
+                  type="button"
+                  onClick={() => handleOAuth("kakao")}
+                  disabled={status === "loading"}
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-[#FEE500] px-3 py-2.5 text-xs font-semibold text-[#191919] shadow-2xs transition hover:brightness-95 disabled:opacity-60"
+                >
+                  {mode === "signup"
+                    ? pick("카카오로 가입", "Sign up · Kakao")
+                    : pick("카카오 로그인", "Kakao")}
+                </button>
+              )}
+            </div>
+
+            <p className="text-center text-[10px] text-[#7c6d63]">
+              {mode === "signup"
+                ? pick(
+                    "소셜 인증 후 닉네임 설정과 약관 동의를 거쳐 가입이 완료됩니다.",
+                    "After social auth, you'll choose a nickname & confirm terms."
+                  )
+                : pick(
+                    "가입된 소셜 계정만 로그인됩니다. 처음이라면 회원가입 탭을 이용해 주세요.",
+                    "Existing members only. New users please use the Sign Up tab."
+                  )}
+            </p>
+          </div>
 
           <div className="relative py-0.5">
             <div className="absolute inset-0 flex items-center">
@@ -418,8 +595,8 @@ export function AuthCardContent({
             <div className="relative flex justify-center text-[11px]">
               <span className="bg-surface px-3 text-[#8a7c71]">
                 {mode === "signup"
-                  ? pick("또는 이메일로 직접 회원가입", "Or sign up with email")
-                  : pick("또는 이메일로 로그인", "Or sign in with email")}
+                  ? pick("또는 일반 이메일 회원가입", "Or sign up with email")
+                  : pick("또는 일반 이메일 로그인", "Or sign in with email")}
               </span>
             </div>
           </div>
@@ -572,14 +749,14 @@ export function AuthCardContent({
                 htmlFor={`${idPrefix}-signup-password`}
                 className="mb-1 block text-xs font-medium text-[#5f5248]"
               >
-                {pick("비밀번호 (6자 이상) *", "Password (6+ chars) *")}
+                {pick("비밀번호 (8자 이상) *", "Password (8+ chars) *")}
               </label>
               <div className="relative">
                 <input
                   id={`${idPrefix}-signup-password`}
                   type={showPassword ? "text" : "password"}
                   required
-                  minLength={6}
+                  minLength={8}
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -612,7 +789,7 @@ export function AuthCardContent({
                 id={`${idPrefix}-signup-confirm`}
                 type={showPassword ? "text" : "password"}
                 required
-                minLength={6}
+                minLength={8}
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -673,54 +850,163 @@ export function AuthCardContent({
         </form>
       )}
 
-      {/* MODE 3: Password Reset */}
+      {/* MODE 3: Email-Free Password Recovery (Social Login OR One-Time Recovery Code) */}
       {mode === "reset" && (
-        <form onSubmit={handleResetPassword} className="space-y-3">
-          <p className="text-xs text-[#6e6056]">
-            {pick(
-              "가입하신 이메일을 입력하면 비밀번호 재설정 링크를 보내드립니다.",
-              "Enter your registered email to receive a password reset link."
-            )}
-          </p>
-          <div>
-            <label
-              htmlFor={`${idPrefix}-reset-email`}
-              className="mb-1 block text-xs font-medium text-[#5f5248]"
+        <div className="space-y-4">
+          {/* Option 1: Same-email Social Login */}
+          <div className="rounded-2xl border border-caramel/25 bg-caramel/6 p-3.5 space-y-2.5">
+            <div className="text-xs font-bold text-espresso">
+              {pick(
+                "방법 1. 같은 이메일의 소셜 계정으로 바로 로그인",
+                "Option 1. Sign in via same-email social account"
+              )}
+            </div>
+            <p className="text-[11px] leading-relaxed text-[#6e6056]">
+              {pick(
+                "가입 이메일과 동일한 소셜 계정으로 로그인하면 마이페이지에서 비밀번호를 바로 재설정할 수 있습니다.",
+                "If your social account uses the same email, sign in below and change your password in Profile."
+              )}
+            </p>
+            <div
+              className={
+                showKakao ? "grid grid-cols-2 gap-2" : "grid grid-cols-1"
+              }
             >
-              {pick("이메일 주소", "Email Address")}
-            </label>
-            <input
-              id={`${idPrefix}-reset-email`}
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="brewer@example.com"
-              className="w-full rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-sm outline-none focus:border-caramel"
-            />
+              <button
+                type="button"
+                onClick={() => handleOAuth("google")}
+                disabled={status === "loading"}
+                className="flex items-center justify-center rounded-xl border border-border-subtle bg-white px-3 py-2 text-xs font-semibold text-espresso hover:bg-surface-muted disabled:opacity-60"
+              >
+                {pick("Google로 로그인", "Continue with Google")}
+              </button>
+              {showKakao && (
+                <button
+                  type="button"
+                  onClick={() => handleOAuth("kakao")}
+                  disabled={status === "loading"}
+                  className="flex items-center justify-center rounded-xl bg-[#FEE500] px-3 py-2 text-xs font-semibold text-[#191919] hover:brightness-95 disabled:opacity-60"
+                >
+                  {pick("카카오로 로그인", "Kakao")}
+                </button>
+              )}
+            </div>
           </div>
-          <button
-            type="submit"
-            disabled={status === "loading"}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-espresso px-4 py-3 text-sm font-semibold text-amber-50 transition hover:bg-espresso/90 disabled:opacity-60"
-          >
-            <Mail className="h-4 w-4" />
-            {pick("비밀번호 재설정 메일 보내기", "Send Reset Email")}
-          </button>
-          <button
-            type="button"
-            onClick={() => switchMode("signin")}
-            className="w-full text-center text-[11px] font-medium text-[#7c6d63] hover:text-espresso hover:underline"
-          >
-            {pick("로그인으로 돌아가기", "Back to sign-in")}
-          </button>
-        </form>
-      )}
 
-      {status === "sent" && (
-        <div className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-900">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{message}</span>
+          {/* Option 2: One-Time Recovery Code (No Email Needed!) */}
+          <form onSubmit={handleResetPassword} className="space-y-3">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-espresso">
+                <KeyRound className="h-3.5 w-3.5 text-origin" />
+                {pick(
+                  "방법 2. 1회용 보안 복구 코드로 즉시 재설정",
+                  "Option 2. Instant Reset with Recovery Code"
+                )}
+              </div>
+              <p className="text-[11px] text-[#7c6d63]">
+                {pick(
+                  "이메일 발송 없이 가입 시 또는 마이페이지에서 발급한 복구 코드로 바로 비밀번호를 바꿉니다.",
+                  "Reset instantly without email using the recovery code from sign-up or Profile."
+                )}
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor={`${idPrefix}-reset-email`}
+                className="mb-1 block text-xs font-medium text-[#5f5248]"
+              >
+                {pick("가입 이메일 주소", "Registered Email")}
+              </label>
+              <input
+                id={`${idPrefix}-reset-email`}
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="brewer@example.com"
+                className="w-full rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-sm outline-none focus:border-caramel"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor={`${idPrefix}-reset-code`}
+                className="mb-1 block text-xs font-medium text-[#5f5248]"
+              >
+                {pick("보안 복구 코드", "Security Recovery Code")}
+              </label>
+              <input
+                id={`${idPrefix}-reset-code`}
+                type="text"
+                required
+                value={recoveryCode}
+                onChange={(e) => setRecoveryCode(e.target.value.toUpperCase())}
+                placeholder="BREW-XXXX-XXXX-XXXX"
+                className="w-full rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 font-mono text-sm uppercase tracking-wider outline-none focus:border-origin"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor={`${idPrefix}-reset-newpw`}
+                  className="mb-1 block text-xs font-medium text-[#5f5248]"
+                >
+                  {pick("새 비밀번호 (8자 이상)", "New Password (8+)")}
+                </label>
+                <input
+                  id={`${idPrefix}-reset-newpw`}
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2.5 text-sm outline-none focus:border-caramel"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`${idPrefix}-reset-confirmpw`}
+                  className="mb-1 block text-xs font-medium text-[#5f5248]"
+                >
+                  {pick("새 비밀번호 확인", "Confirm Password")}
+                </label>
+                <input
+                  id={`${idPrefix}-reset-confirmpw`}
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2.5 text-sm outline-none focus:border-caramel"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={status === "loading"}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-espresso px-4 py-3 text-sm font-semibold text-amber-50 transition hover:bg-espresso/90 disabled:opacity-60"
+            >
+              <KeyRound className="h-4 w-4" />
+              {status === "loading"
+                ? pick("비밀번호 재설정 중...", "Resetting Password...")
+                : pick("복구 코드로 비밀번호 재설정", "Reset Password Now")}
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode("signin")}
+              className="w-full text-center text-[11px] font-medium text-[#7c6d63] hover:text-espresso hover:underline"
+            >
+              {pick("로그인으로 돌아가기", "Back to sign-in")}
+            </button>
+          </form>
         </div>
       )}
 

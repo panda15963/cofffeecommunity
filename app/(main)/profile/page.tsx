@@ -8,6 +8,7 @@ import { BeanEconomyPanel } from "@/components/economy/BeanEconomyPanel";
 import { AccountDeletionCard } from "@/components/profile/AccountDeletionCard";
 import { CafeCollectionsPanel } from "@/components/profile/CafeCollectionsPanel";
 import { LinkedAccountsCard } from "@/components/profile/LinkedAccountsCard";
+import { PasswordSecurityCard } from "@/components/profile/PasswordSecurityCard";
 import { ProfileEditor } from "@/components/profile/ProfileEditor";
 import { TasteAnalyticsCard } from "@/components/profile/TasteAnalyticsCard";
 import { CountryFlag } from "@/components/ui/CountryFlag";
@@ -21,6 +22,7 @@ import {
   getHomeCafePosts,
   getUserCafeCollections,
 } from "@/lib/domain/queries";
+import { getAppMeta } from "@/lib/supabase/appMetadata";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -105,6 +107,13 @@ async function ProfileContent() {
     profileRes.data?.gear_list && profileRes.data.gear_list.length > 0
       ? profileRes.data.gear_list
       : [];
+
+  const recoveryMeta = getAppMeta(user).recovery_security as
+    | { hash?: string; issuedAt?: string }
+    | undefined;
+  const hasRecoveryCode = Boolean(recoveryMeta?.hash);
+  const recoveryIssuedAt =
+    typeof recoveryMeta?.issuedAt === "string" ? recoveryMeta.issuedAt : null;
 
   const statsSlot = (
     <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -228,6 +237,11 @@ async function ProfileContent() {
         userEmail={user.email ?? null}
         isDomesticUser={visitorRegion.isDomestic}
         regionSource={visitorRegion.source}
+      />
+
+      <PasswordSecurityCard
+        hasRecoveryCode={hasRecoveryCode}
+        recoveryIssuedAt={recoveryIssuedAt}
       />
 
       <AccountDeletionCard />
