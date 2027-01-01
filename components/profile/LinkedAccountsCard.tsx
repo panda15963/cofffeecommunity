@@ -13,6 +13,7 @@ import {
 import type { UserIdentity } from "@supabase/supabase-js";
 import type { RegionSource } from "@/lib/geo/region";
 import { useLocale } from "@/lib/i18n/LocaleContext";
+import { resolveCanonicalAuthOrigin } from "@/lib/security/url";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 interface LinkedAccountsCardProps {
@@ -109,10 +110,11 @@ export function LinkedAccountsCard({
     setErrorMsg(null);
     setNotice(null);
 
+    const authOrigin = resolveCanonicalAuthOrigin(window.location.origin);
     const { error } = await supabase.auth.linkIdentity({
       provider,
       options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=/profile`,
+        redirectTo: `${authOrigin}/auth/callback?next=/profile`,
       },
     });
 

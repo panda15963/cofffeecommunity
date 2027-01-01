@@ -51,3 +51,31 @@ export function sanitizeInstagramHandle(
   }
   return `@${cleaned}`;
 }
+
+const DEFAULT_PROD_ORIGIN = "https://cofffeecommunity.vercel.app";
+
+/**
+ * Resolves the canonical origin for OAuth redirects so Vercel per-deployment
+ * preview hostnames (`cofffeecommunity-xxxx-...vercel.app`) never leak into
+ * social login callbacks or break the Android Capacitor app's allowed host.
+ */
+export function resolveCanonicalAuthOrigin(rawOrigin: string): string {
+  try {
+    const parsed = new URL(rawOrigin);
+    const host = parsed.hostname.toLowerCase();
+    if (host === "localhost" || host === "127.0.0.1") {
+      return parsed.origin;
+    }
+    if (host.endsWith(".vercel.app")) {
+      const configured = process.env.NEXT_PUBLIC_SITE_URL
+        ?.trim()
+        .replace(/\/+$/, "");
+      return configured && /^https?:\/\//i.test(configured)
+        ? configured
+        : DEFAULT_PROD_ORIGIN;
+    }
+    return parsed.origin;
+  } catch {
+    return DEFAULT_PROD_ORIGIN;
+  }
+}

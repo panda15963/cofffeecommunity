@@ -2,6 +2,8 @@ package com.brewatlas.app;
 
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.CookieManager;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
@@ -27,6 +29,18 @@ public class MainActivity extends BridgeActivity {
                 view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                 return WindowInsetsCompat.CONSUMED;
             });
+        }
+
+        // Ensure OAuth cookies & session storage work seamlessly inside the app WebView
+        WebView initialWebView = getBridge() != null ? getBridge().getWebView() : null;
+        if (initialWebView != null) {
+            CookieManager cookieManager = CookieManager.getInstance();
+            cookieManager.setAcceptCookie(true);
+            cookieManager.setAcceptThirdPartyCookies(initialWebView, true);
+
+            WebSettings settings = initialWebView.getSettings();
+            settings.setDomStorageEnabled(true);
+            settings.setJavaScriptCanOpenWindowsAutomatically(true);
         }
 
         // Navigate WebView history on Android back button before exiting the app

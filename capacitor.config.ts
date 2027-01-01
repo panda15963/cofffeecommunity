@@ -9,11 +9,18 @@ const config: CapacitorConfig = {
     cleartext: false,
     allowNavigation: [
       "cofffeecommunity.vercel.app",
+      "*.vercel.app",
       "*.supabase.co",
       "kauth.kakao.com",
+      "accounts.kakao.com",
       "*.kakao.com",
+      "*.daum.net",
       "accounts.google.com",
       "*.google.com",
+      "*.google.co.kr",
+      "*.googleapis.com",
+      "*.gstatic.com",
+      "*.googleusercontent.com",
     ],
   },
   android: {

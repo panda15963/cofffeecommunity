@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { resolveCanonicalAuthOrigin } from "@/lib/security/url";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import {
   isUserOnboardingCompleted,
@@ -11,7 +12,14 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 const FRESH_OAUTH_WINDOW_MS = 2 * 60 * 1000;
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url);
+  const requestUrl = new URL(request.url);
+  const { searchParams } = requestUrl;
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const forwardedProto = request.headers.get("x-forwarded-proto") || "https";
+  const detectedOrigin = forwardedHost
+    ? `${forwardedProto}://${forwardedHost}`
+    : requestUrl.origin;
+  const origin = resolveCanonicalAuthOrigin(detectedOrigin);
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;

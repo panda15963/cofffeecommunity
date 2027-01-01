@@ -23,6 +23,7 @@ import {
 } from "@/app/actions/passwordRecovery";
 import type { RegionSource } from "@/lib/geo/region";
 import { useLocale } from "@/lib/i18n/LocaleContext";
+import { resolveCanonicalAuthOrigin } from "@/lib/security/url";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export type AuthMode = "signin" | "signup" | "reset";
@@ -173,10 +174,11 @@ export function AuthCardContent({
     setMessage("");
     const redirectNext = encodeURIComponent(redirectPath || "/");
     const intent = mode === "signup" ? "signup" : "signin";
+    const authOrigin = resolveCanonicalAuthOrigin(window.location.origin);
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${redirectNext}&intent=${intent}`,
+        redirectTo: `${authOrigin}/auth/callback?next=${redirectNext}&intent=${intent}`,
       },
     });
     if (error) {
