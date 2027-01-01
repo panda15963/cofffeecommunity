@@ -276,7 +276,7 @@ export function AuthCardContent({
     setStatus("loading");
     setMessage("");
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/auth/callback?next=/profile`,
+      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password&type=recovery`,
     });
 
     if (error) {
