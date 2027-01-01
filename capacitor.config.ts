@@ -26,8 +26,7 @@ const config: CapacitorConfig = {
   android: {
     backgroundColor: "#faf7f2",
     allowMixedContent: false,
-    overrideUserAgent:
-      "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 BrewAtlasAndroidApp/1.0",
+    appendUserAgent: "BrewAtlasAndroidApp/1.0",
   },
 };
 
