@@ -9,69 +9,49 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
-const INAPP_SESSION_KEY = "brewatlas_android_inapp";
+const PWA_LAUNCH_SESSION_KEY = "brewatlas_launched_pwa";
 
-function detectAndroidInAppBrowser(): boolean {
+function detectAndroidDevice(): boolean {
   if (typeof window === "undefined") return false;
-  const ua = window.navigator.userAgent;
-  const isAndroid = /Android/i.test(ua);
-  if (!isAndroid) return false;
+  return /Android/i.test(window.navigator.userAgent);
+}
+
+function detectLaunchedFromPwaStartUrl(): boolean {
+  if (typeof window === "undefined") return false;
 
   try {
-    if (window.sessionStorage.getItem(INAPP_SESSION_KEY) === "1") {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("source") === "pwa") {
+      window.sessionStorage.setItem(PWA_LAUNCH_SESSION_KEY, "1");
+      url.searchParams.delete("source");
+      const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+      window.history.replaceState(null, "", cleanUrl || "/");
       return true;
     }
+    return window.sessionStorage.getItem(PWA_LAUNCH_SESSION_KEY) === "1";
   } catch {
-    // Ignore storage access errors
+    return false;
   }
-
-  const matchedUa =
-    /(KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|Whale|; wv\))/i.test(
-      ua
-    );
-  const matchedCustomTabReferrer =
-    document.referrer.startsWith("android-app://") &&
-    !document.referrer.startsWith("android-app://com.android.chrome") &&
-    !document.referrer.startsWith("android-app://com.brewatlas");
-
-  if (matchedUa || matchedCustomTabReferrer) {
-    try {
-      window.sessionStorage.setItem(INAPP_SESSION_KEY, "1");
-    } catch {
-      // Ignore storage access errors
-    }
-    return true;
-  }
-
-  return false;
 }
 
 function detectInstalledApp(): boolean {
   if (typeof window === "undefined") return false;
 
-  // Never treat Android in-app browsers / Chrome Custom Tabs as an installed PWA
-  if (detectAndroidInAppBrowser()) {
-    return false;
-  }
-
-  const displayModes = [
-    "(display-mode: standalone)",
-    "(display-mode: window-controls-overlay)",
-  ];
-  if (displayModes.some((query) => window.matchMedia(query).matches)) {
+  // 1. Launched explicitly from our manifest start_url ("/?source=pwa")
+  if (detectLaunchedFromPwaStartUrl()) {
     return true;
   }
 
+  // 2. iOS Home Screen PWA (never true in Safari or iOS in-app browsers)
   const nav = window.navigator as Navigator & { standalone?: boolean };
   if (nav.standalone === true) {
     return true;
   }
 
-  // Only treat our own native Android TWA package as installed
+  // 3. Native Android TWA / WebView wrapper
   if (document.referrer.startsWith("android-app://com.brewatlas")) {
     return true;
   }
-
   const win = window as Window & {
     ReactNativeWebView?: unknown;
     Capacitor?: { isNativePlatform?: () => boolean };
@@ -83,6 +63,18 @@ function detectInstalledApp(): boolean {
     return true;
   }
 
+  // 4. Desktop installed PWA (skip on Android because Android Chrome Custom Tabs
+  //    can falsely report `display-mode: standalone` even when opened from another app)
+  if (!detectAndroidDevice()) {
+    const displayModes = [
+      "(display-mode: standalone)",
+      "(display-mode: window-controls-overlay)",
+    ];
+    if (displayModes.some((query) => window.matchMedia(query).matches)) {
+      return true;
+    }
+  }
+
   return false;
 }
 
@@ -92,7 +84,7 @@ export function InstallAppButton() {
     useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIos, setIsIos] = useState(false);
-  const [isAndroidInApp, setIsAndroidInApp] = useState(false);
+  const [isAndroid, setIsAndroid] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
@@ -106,7 +98,7 @@ export function InstallAppButton() {
     const standalone = detectInstalledApp();
     const ua = window.navigator.userAgent;
     const iosDevice = /iPhone|iPad|iPod/i.test(ua);
-    const androidInApp = detectAndroidInAppBrowser();
+    const androidDevice = detectAndroidDevice();
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
@@ -135,7 +127,7 @@ export function InstallAppButton() {
     queueMicrotask(() => {
       if (standalone) setIsInstalled(true);
       if (iosDevice) setIsIos(true);
-      if (androidInApp) setIsAndroidInApp(true);
+      if (androidDevice) setIsAndroid(true);
     });
 
     return () => {
@@ -237,12 +229,12 @@ export function InstallAppButton() {
                   )}
                 </li>
               </ol>
-            ) : isAndroidInApp ? (
+            ) : isAndroid ? (
               <div className="space-y-3">
                 <p className="rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
                   {pick(
-                    "현재 앱 내 브라우저(카카오톡·인앱 탭 등)에서 열려 있어 바로 설치가 제한됩니다. 아래 버튼으로 Chrome에서 열면 1초 만에 설치할 수 있어요.",
-                    "You are viewing inside an in-app browser. Open in Chrome below to install BrewAtlas with one tap."
+                    "앱 내 브라우저(인앱 탭)에서는 바로 설치가 제한됩니다. 아래 버튼으로 Chrome에서 열거나 우측 상단 ⋮ 메뉴에서 '홈 화면에 추가'를 눌러 설치해 주세요.",
+                    "Direct install can be restricted inside in-app browsers. Open in Chrome below or tap ⋮ → 'Add to Home screen'."
                   )}
                 </p>
                 <button

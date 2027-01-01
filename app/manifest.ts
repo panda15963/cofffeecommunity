@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "BrewAtlas",
     description:
       "홈카페 브루잉 레시피, 원두 테이스팅 노트, 전 세계 원두 산지·농장 도감, 전 세계 스페셜티 카페 지도",
-    start_url: "/",
+    start_url: "/?source=pwa",
     scope: "/",
     display: "standalone",
     orientation: "portrait-primary",
