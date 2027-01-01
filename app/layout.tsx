@@ -29,6 +29,8 @@ export const viewport: Viewport = {
 
 const THEME_INIT_SCRIPT = `(function(){try{var m=document.cookie.match(/(?:^|; )brew_theme=(dark|light)/);var t=m?m[1]:localStorage.getItem("brew_theme");if(t==="dark"){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}}catch(e){}})();`;
 
+const PWA_CAPTURE_SCRIPT = `(function(){try{window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__brewInstallPrompt=e;window.dispatchEvent(new Event("brewatlas:installprompt"));});window.addEventListener("appinstalled",function(){window.__brewInstallPrompt=null;});}catch(e){}})();`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -39,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: PWA_CAPTURE_SCRIPT }} />
       </head>
       <body className="min-h-full bg-background text-foreground selection:bg-caramel/20 selection:text-espresso">
         {children}

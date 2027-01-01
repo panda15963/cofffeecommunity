@@ -9,11 +9,54 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
+declare global {
+  interface Window {
+    __brewInstallPrompt?: BeforeInstallPromptEvent | null;
+  }
+}
+
 const PWA_LAUNCH_SESSION_KEY = "brewatlas_launched_pwa";
 
 function detectAndroidDevice(): boolean {
   if (typeof window === "undefined") return false;
   return /Android/i.test(window.navigator.userAgent);
+}
+
+function detectKakaoInApp(): boolean {
+  if (typeof window === "undefined") return false;
+  return /KAKAOTALK/i.test(window.navigator.userAgent);
+}
+
+function detectAndroidInAppBrowser(): boolean {
+  if (typeof window === "undefined") return false;
+  const ua = window.navigator.userAgent;
+  if (!/Android/i.test(ua)) return false;
+
+  if (
+    /(KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|Whale|; wv\))/i.test(
+      ua
+    )
+  ) {
+    return true;
+  }
+
+  if (
+    document.referrer.startsWith("android-app://") &&
+    !document.referrer.startsWith("android-app://com.android.chrome") &&
+    !document.referrer.startsWith("android-app://com.brewatlas")
+  ) {
+    return true;
+  }
+
+  // Android Chrome Custom Tab often reports standalone display-mode without ?source=pwa
+  if (
+    window.matchMedia("(display-mode: standalone)").matches &&
+    window.sessionStorage.getItem(PWA_LAUNCH_SESSION_KEY) !== "1"
+  ) {
+    return true;
+  }
+
+  return false;
 }
 
 function detectLaunchedFromPwaStartUrl(): boolean {
@@ -85,6 +128,7 @@ export function InstallAppButton() {
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIos, setIsIos] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
+  const [isAndroidInApp, setIsAndroidInApp] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
@@ -99,13 +143,23 @@ export function InstallAppButton() {
     const ua = window.navigator.userAgent;
     const iosDevice = /iPhone|iPad|iPod/i.test(ua);
     const androidDevice = detectAndroidDevice();
+    const androidInApp = detectAndroidInAppBrowser();
+
+    const syncCapturedPrompt = () => {
+      if (window.__brewInstallPrompt) {
+        setDeferredPrompt(window.__brewInstallPrompt);
+      }
+    };
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      const promptEvent = e as BeforeInstallPromptEvent;
+      window.__brewInstallPrompt = promptEvent;
+      setDeferredPrompt(promptEvent);
     };
 
     const onAppInstalled = () => {
+      window.__brewInstallPrompt = null;
       setIsInstalled(true);
       setDeferredPrompt(null);
       setShowGuide(false);
@@ -120,18 +174,22 @@ export function InstallAppButton() {
     };
 
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("brewatlas:installprompt", syncCapturedPrompt);
     window.addEventListener("appinstalled", onAppInstalled);
     standaloneQuery.addEventListener?.("change", onDisplayModeChange);
 
-    // Sync initial flags in a microtask so React 19 set-state-in-effect stays clean
+    // Pick up any beforeinstallprompt event that fired BEFORE React hydrated!
     queueMicrotask(() => {
+      syncCapturedPrompt();
       if (standalone) setIsInstalled(true);
       if (iosDevice) setIsIos(true);
       if (androidDevice) setIsAndroid(true);
+      if (androidInApp) setIsAndroidInApp(true);
     });
 
     return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("brewatlas:installprompt", syncCapturedPrompt);
       window.removeEventListener("appinstalled", onAppInstalled);
       standaloneQuery.removeEventListener?.("change", onDisplayModeChange);
     };
@@ -140,17 +198,25 @@ export function InstallAppButton() {
   if (isInstalled) return null;
 
   function openInAndroidChrome() {
+    if (detectKakaoInApp()) {
+      window.location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(
+        window.location.href
+      )}`;
+      return;
+    }
     const target = `${window.location.host}${window.location.pathname}${window.location.search}`;
     window.location.href = `intent://${target}#Intent;scheme=https;package=com.android.chrome;end`;
   }
 
   async function handleClick() {
-    if (deferredPrompt) {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
+    const promptEvent = deferredPrompt ?? window.__brewInstallPrompt ?? null;
+    if (promptEvent) {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
       if (choice.outcome === "accepted") {
         setIsInstalled(true);
       }
+      window.__brewInstallPrompt = null;
       setDeferredPrompt(null);
       return;
     }
@@ -229,12 +295,12 @@ export function InstallAppButton() {
                   )}
                 </li>
               </ol>
-            ) : isAndroid ? (
+            ) : isAndroidInApp ? (
               <div className="space-y-3">
                 <p className="rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
                   {pick(
-                    "앱 내 브라우저(인앱 탭)에서는 바로 설치가 제한됩니다. 아래 버튼으로 Chrome에서 열거나 우측 상단 ⋮ 메뉴에서 '홈 화면에 추가'를 눌러 설치해 주세요.",
-                    "Direct install can be restricted inside in-app browsers. Open in Chrome below or tap ⋮ → 'Add to Home screen'."
+                    "현재 앱 내 브라우저(카카오톡·인앱 탭)에서는 안드로이드 보안 정책상 앱 직접 설치가 차단됩니다. 아래 버튼으로 Chrome에서 열면 바로 설치할 수 있어요.",
+                    "Android blocks direct PWA install inside in-app browsers. Open in Chrome below to install immediately."
                   )}
                 </p>
                 <button
@@ -254,8 +320,31 @@ export function InstallAppButton() {
                   </li>
                   <li>
                     {pick(
-                      "Chrome이 열리면 상단 설치(↓) 버튼을 눌러 홈 화면에 추가하세요.",
-                      "Then tap the install (↓) button to add BrewAtlas to your home screen."
+                      "Chrome이 열리면 상단 설치(↓) 버튼 또는 ⋮ → '앱 설치'를 누르세요.",
+                      "Then tap the install (↓) button or ⋮ → 'Install app' in Chrome."
+                    )}
+                  </li>
+                </ol>
+              </div>
+            ) : isAndroid ? (
+              <div className="space-y-3">
+                <p className="rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+                  {pick(
+                    "이미 설치되어 있거나 브라우저 자동 설치 팝업이 대기 중입니다. 아래 순서대로 2초 만에 바로 설치할 수 있어요.",
+                    "Automatic prompt is unavailable (already installed or dismissed). Follow these 2 quick steps:"
+                  )}
+                </p>
+                <ol className="space-y-2 rounded-2xl bg-background p-4 text-xs text-espresso list-decimal list-inside">
+                  <li>
+                    {pick(
+                      "브라우저 우측 상단의 ⋮ (더보기) 메뉴를 누르세요.",
+                      "Tap the ⋮ menu in the top-right corner of Chrome."
+                    )}
+                  </li>
+                  <li>
+                    {pick(
+                      "'앱 설치' 또는 '홈 화면에 추가' → '설치'를 누르면 완료!",
+                      "Tap 'Install app' or 'Add to Home screen' → 'Install'."
                     )}
                   </li>
                 </ol>
