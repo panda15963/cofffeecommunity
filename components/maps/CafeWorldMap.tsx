@@ -679,6 +679,7 @@ export function CafeWorldMap({
         filter: ["has", "point_count"],
         layout: {
           "text-field": ["get", "point_count_abbreviated"],
+          "text-font": ["Noto Sans Bold"],
           "text-size": 12,
           "text-allow-overlap": true,
         },
@@ -998,7 +999,7 @@ export function CafeWorldMap({
         : 4;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-5">
+    <div className="w-full px-4 py-6 sm:px-6 lg:px-8 space-y-5">
       {/* Header Banner — Espresso / Caramel Theme */}
       <div className="flex flex-col gap-4 rounded-3xl border border-caramel/25 bg-gradient-to-r from-[#3a2216] to-[#68371c] p-5 sm:p-6 text-amber-50 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-1.5">

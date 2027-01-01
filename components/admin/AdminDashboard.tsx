@@ -217,7 +217,7 @@ export function AdminDashboard({
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
+    <div className="w-full px-4 py-6 sm:px-6 lg:px-8 space-y-6">
       {/* Header Banner */}
       <div className="flex flex-col gap-3 rounded-3xl border border-caramel/30 bg-gradient-to-r from-[#2c1a11] to-[#4a2c1d] p-6 text-amber-50 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">

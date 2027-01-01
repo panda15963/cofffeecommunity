@@ -3,15 +3,27 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Coffee } from "lucide-react";
-import { AuthCardContent } from "@/components/auth/AuthCardContent";
+import { AuthCardContent, type AuthMode } from "@/components/auth/AuthCardContent";
+import type { RegionSource } from "@/lib/geo/region";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 
 interface LoginFormProps {
   isConfigured: boolean;
+  isDomesticUser?: boolean;
+  regionSource?: RegionSource;
   nextPath?: string;
+  initialMode?: AuthMode;
+  initialErrorCode?: string | null;
 }
 
-export function LoginForm({ isConfigured, nextPath = "/" }: LoginFormProps) {
+export function LoginForm({
+  isConfigured,
+  isDomesticUser = true,
+  regionSource = "accept_language",
+  nextPath = "/",
+  initialMode = "signin",
+  initialErrorCode = null,
+}: LoginFormProps) {
   const router = useRouter();
   const { locale, setLocale, pick } = useLocale();
 
@@ -76,8 +88,11 @@ export function LoginForm({ isConfigured, nextPath = "/" }: LoginFormProps) {
 
         <AuthCardContent
           isConfigured={isConfigured}
+          isDomesticUser={isDomesticUser}
+          regionSource={regionSource}
           redirectPath={nextPath}
-          initialMode="signin"
+          initialMode={initialMode}
+          initialErrorCode={initialErrorCode}
           idPrefix="page"
           onSuccess={() => {
             router.push(nextPath);

@@ -1,4 +1,18 @@
 import { z } from "zod";
+import { sanitizeHttpUrl } from "@/lib/security/url";
+
+const safeOptionalHttpUrlSchema = z
+  .string()
+  .optional()
+  .nullable()
+  .transform((val) => {
+    if (!val || !val.trim()) return null;
+    return val.trim();
+  })
+  .refine(
+    (val) => val === null || sanitizeHttpUrl(val) !== null,
+    "올바른 http(s) URL만 입력할 수 있습니다."
+  );
 
 export const createBeanLogSchema = z.object({
   origin_id: z.string().min(1, "원두 산지를 선택해 주세요."),
@@ -37,7 +51,7 @@ export const createBeanLogSchema = z.object({
     "syphon",
   ]),
   memo: z.string().max(1000).optional().default(""),
-  photo_url: z.string().url().optional().nullable(),
+  photo_url: safeOptionalHttpUrlSchema,
   is_public: z.boolean().default(true),
   tasted_at: z.string().min(8),
   roasted_at: z.string().optional().nullable(),
@@ -55,6 +69,7 @@ export const createCafeSchema = z.object({
   is_roastery: z.boolean().default(false),
   tags: z.array(z.string()).max(8),
   description: z.string().max(600).optional().default(""),
+  website_url: safeOptionalHttpUrlSchema,
   instagram_handle: z.string().max(60).optional().nullable(),
 });
 

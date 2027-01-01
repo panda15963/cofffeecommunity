@@ -24,6 +24,7 @@ import { CountryFlag } from "@/components/ui/CountryFlag";
 import { ImageUploader } from "@/components/ui/ImageUploader";
 import { ReportButton } from "@/components/ui/ReportButton";
 import { useLocale } from "@/lib/i18n/LocaleContext";
+import { sanitizeHttpUrl } from "@/lib/security/url";
 import { translateCafeTag } from "@/lib/i18n/translations";
 import type { Cafe, CafeCollection, CafeReview } from "@/lib/domain/types";
 
@@ -528,16 +529,20 @@ export function CafeDetailPanel({
             {pick("방문 리뷰", "Reviews")} ({reviews.length})
           </span>
           <div className="flex items-center gap-3">
-            {cafe.website_url && (
-              <a
-                href={cafe.website_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-caramel hover:underline"
-              >
-                {pick("웹사이트", "Website")} <ExternalLink className="h-3 w-3" />
-              </a>
-            )}
+            {(() => {
+              const safeWebsite = sanitizeHttpUrl(cafe.website_url);
+              if (!safeWebsite) return null;
+              return (
+                <a
+                  href={safeWebsite}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-caramel hover:underline"
+                >
+                  {pick("웹사이트", "Website")} <ExternalLink className="h-3 w-3" />
+                </a>
+              );
+            })()}
             {cafe.instagram_handle && (
               <span className="inline-flex items-center gap-1 text-[#6e6056]">
                 <Coffee className="h-3 w-3" />

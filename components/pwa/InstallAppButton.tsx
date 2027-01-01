@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, Share, Smartphone, X } from "lucide-react";
+import { Download, ExternalLink, Share, Smartphone, X } from "lucide-react";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -15,7 +15,6 @@ function detectInstalledApp(): boolean {
   const displayModes = [
     "(display-mode: standalone)",
     "(display-mode: fullscreen)",
-    "(display-mode: minimal-ui)",
     "(display-mode: window-controls-overlay)",
   ];
   if (displayModes.some((query) => window.matchMedia(query).matches)) {
@@ -27,7 +26,8 @@ function detectInstalledApp(): boolean {
     return true;
   }
 
-  if (document.referrer.startsWith("android-app://")) {
+  // Only treat our own native Android TWA package as installed (NOT KakaoTalk/Naver/other app referrers!)
+  if (document.referrer.startsWith("android-app://com.brewatlas")) {
     return true;
   }
 
@@ -45,12 +45,36 @@ function detectInstalledApp(): boolean {
   return false;
 }
 
+function detectAndroidInAppBrowser(): boolean {
+  if (typeof window === "undefined") return false;
+  const ua = window.navigator.userAgent;
+  const isAndroid = /Android/i.test(ua);
+  if (!isAndroid) return false;
+
+  if (
+    /(KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|Whale|; wv\))/i.test(ua)
+  ) {
+    return true;
+  }
+
+  // Links opened from Android apps (KakaoTalk, Gmail, Discord, etc.) via Chrome Custom Tabs
+  if (
+    document.referrer.startsWith("android-app://") &&
+    !document.referrer.startsWith("android-app://com.android.chrome")
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 export function InstallAppButton() {
   const { pick } = useLocale();
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIos, setIsIos] = useState(false);
+  const [isAndroidInApp, setIsAndroidInApp] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
@@ -64,6 +88,7 @@ export function InstallAppButton() {
     const standalone = detectInstalledApp();
     const ua = window.navigator.userAgent;
     const iosDevice = /iPhone|iPad|iPod/i.test(ua);
+    const androidInApp = detectAndroidInAppBrowser();
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
@@ -92,6 +117,7 @@ export function InstallAppButton() {
     queueMicrotask(() => {
       if (standalone) setIsInstalled(true);
       if (iosDevice) setIsIos(true);
+      if (androidInApp) setIsAndroidInApp(true);
     });
 
     return () => {
@@ -102,6 +128,11 @@ export function InstallAppButton() {
   }, []);
 
   if (isInstalled) return null;
+
+  function openInAndroidChrome() {
+    const target = `${window.location.host}${window.location.pathname}${window.location.search}`;
+    window.location.href = `intent://${target}#Intent;scheme=https;package=com.android.chrome;end`;
+  }
 
   async function handleClick() {
     if (deferredPrompt) {
@@ -188,6 +219,37 @@ export function InstallAppButton() {
                   )}
                 </li>
               </ol>
+            ) : isAndroidInApp ? (
+              <div className="space-y-3">
+                <p className="rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+                  {pick(
+                    "현재 앱 내 브라우저(카카오톡·인앱 탭 등)에서 열려 있어 바로 설치가 제한됩니다. 아래 버튼으로 Chrome에서 열면 1초 만에 설치할 수 있어요.",
+                    "You are viewing inside an in-app browser. Open in Chrome below to install BrewAtlas with one tap."
+                  )}
+                </p>
+                <button
+                  type="button"
+                  onClick={openInAndroidChrome}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-caramel py-2.5 text-xs font-bold text-white transition hover:bg-[#9c4c13]"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  {pick("Chrome에서 열어서 설치하기", "Open in Chrome to Install")}
+                </button>
+                <ol className="space-y-1.5 rounded-2xl bg-background p-3.5 text-[11px] text-[#5f5248] list-decimal list-inside">
+                  <li>
+                    {pick(
+                      "또는 우측 상단 ⋮ 메뉴에서 'Chrome으로 열기'를 누르세요.",
+                      "Or tap the top-right ⋮ menu and select 'Open in Chrome'."
+                    )}
+                  </li>
+                  <li>
+                    {pick(
+                      "Chrome이 열리면 상단 설치(↓) 버튼을 눌러 홈 화면에 추가하세요.",
+                      "Then tap the install (↓) button to add BrewAtlas to your home screen."
+                    )}
+                  </li>
+                </ol>
+              </div>
             ) : (
               <ol className="space-y-2 rounded-2xl bg-background p-4 text-xs text-espresso list-decimal list-inside">
                 <li>

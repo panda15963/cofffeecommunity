@@ -36,14 +36,48 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  const pathname = request.nextUrl.pathname;
+
+  // Force social sign-up users with incomplete server-controlled onboarding to finish /onboarding first
+  const isOnboardingPending =
+    Boolean(user) &&
+    (user?.app_metadata as Record<string, unknown> | undefined)
+      ?.onboarding_pending === true;
+
   if (
-    !user &&
-    (request.nextUrl.pathname === "/profile" ||
-      request.nextUrl.pathname.startsWith("/profile/"))
+    isOnboardingPending &&
+    pathname !== "/onboarding" &&
+    !pathname.startsWith("/onboarding/") &&
+    pathname !== "/terms" &&
+    pathname !== "/privacy" &&
+    !pathname.startsWith("/auth/") &&
+    !pathname.startsWith("/api/")
   ) {
+    const onboardingUrl = request.nextUrl.clone();
+    onboardingUrl.pathname = "/onboarding";
+    if (pathname !== "/" && pathname !== "/login") {
+      onboardingUrl.searchParams.set("next", pathname);
+    }
+    const redirectResponse = NextResponse.redirect(onboardingUrl);
+    response.cookies.getAll().forEach((cookie) => {
+      redirectResponse.cookies.set(cookie);
+    });
+    return redirectResponse;
+  }
+
+  const isProtectedRoute =
+    pathname === "/profile" ||
+    pathname.startsWith("/profile/") ||
+    pathname === "/beans" ||
+    pathname.startsWith("/beans/");
+
+  if (!user && isProtectedRoute) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("next", request.nextUrl.pathname);
+    const fullNext = request.nextUrl.search
+      ? `${pathname}${request.nextUrl.search}`
+      : pathname;
+    loginUrl.searchParams.set("next", fullNext);
     const redirectResponse = NextResponse.redirect(loginUrl);
     response.cookies.getAll().forEach((cookie) => {
       redirectResponse.cookies.set(cookie);

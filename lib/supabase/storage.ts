@@ -73,12 +73,27 @@ async function compressImageToWebP(
   });
 }
 
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+  "image/heic",
+  "image/heif",
+]);
+
 export async function uploadCommunityImage(
   file: File,
   bucket: StorageBucket
 ): Promise<UploadImageResult> {
-  if (!file.type.startsWith("image/")) {
-    return { ok: false, error: "이미지 파일만 업로드할 수 있습니다." };
+  const mime = file.type.toLowerCase();
+  if (!ALLOWED_IMAGE_MIME_TYPES.has(mime)) {
+    return {
+      ok: false,
+      error: "JPG, PNG, WebP, GIF, AVIF 형식의 이미지 파일만 업로드할 수 있습니다.",
+    };
   }
 
   if (file.size > 15 * 1024 * 1024) {
@@ -87,6 +102,11 @@ export async function uploadCommunityImage(
 
   const maxDim = bucket === "avatars" ? 512 : 1280;
   const compressed = await compressImageToWebP(file, maxDim, 0.82);
+  const finalContentType = ALLOWED_IMAGE_MIME_TYPES.has(
+    compressed.type.toLowerCase()
+  )
+    ? compressed.type.toLowerCase()
+    : "image/webp";
 
   const supabase = createSupabaseBrowserClient();
   if (!supabase) {
@@ -108,7 +128,14 @@ export async function uploadCommunityImage(
     };
   }
 
-  const ext = compressed.type === "image/webp" ? "webp" : "jpg";
+  const ext =
+    finalContentType === "image/webp"
+      ? "webp"
+      : finalContentType === "image/png"
+        ? "png"
+        : finalContentType === "image/gif"
+          ? "gif"
+          : "jpg";
   const uniqueId =
     typeof crypto !== "undefined" && "randomUUID" in crypto
       ? crypto.randomUUID()
@@ -118,7 +145,7 @@ export async function uploadCommunityImage(
   const { error } = await supabase.storage
     .from(bucket)
     .upload(filePath, compressed, {
-      contentType: compressed.type || "image/webp",
+      contentType: finalContentType,
       cacheControl: "31536000",
       upsert: false,
     });

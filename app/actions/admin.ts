@@ -8,6 +8,13 @@ import {
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ActionResult } from "./cafes";
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isValidUuid(id: string): boolean {
+  return UUID_REGEX.test(id);
+}
+
 async function getAuthorizedAdminClient() {
   const access = await getAdminAccess();
   if (!access.isAdmin) {
@@ -24,6 +31,7 @@ async function getAuthorizedAdminClient() {
 export async function adminDeletePostAction(
   postId: string
 ): Promise<ActionResult<null>> {
+  if (!isValidUuid(postId)) return { ok: false, error: "잘못된 게시글 ID입니다." };
   const { client, error } = await getAuthorizedAdminClient();
   if (!client) return { ok: false, error: error ?? "권한 없음" };
 
@@ -41,6 +49,7 @@ export async function adminDeletePostAction(
 export async function adminDeleteCommentAction(
   commentId: string
 ): Promise<ActionResult<null>> {
+  if (!isValidUuid(commentId)) return { ok: false, error: "잘못된 댓글 ID입니다." };
   const { client, error } = await getAuthorizedAdminClient();
   if (!client) return { ok: false, error: error ?? "권한 없음" };
 
@@ -58,6 +67,7 @@ export async function adminDeleteCommentAction(
 export async function adminDeleteBeanLogAction(
   beanLogId: string
 ): Promise<ActionResult<null>> {
+  if (!isValidUuid(beanLogId)) return { ok: false, error: "잘못된 원두 기록 ID입니다." };
   const { client, error } = await getAuthorizedAdminClient();
   if (!client) return { ok: false, error: error ?? "권한 없음" };
 
@@ -76,6 +86,7 @@ export async function adminDeleteBeanLogAction(
 export async function adminDeleteCafeAction(
   cafeId: string
 ): Promise<ActionResult<null>> {
+  if (!isValidUuid(cafeId)) return { ok: false, error: "잘못된 카페 ID입니다." };
   const { client, error } = await getAuthorizedAdminClient();
   if (!client) return { ok: false, error: error ?? "권한 없음" };
 
@@ -94,6 +105,7 @@ export async function adminToggleCafeRoasteryAction(
   cafeId: string,
   nextValue: boolean
 ): Promise<ActionResult<null>> {
+  if (!isValidUuid(cafeId)) return { ok: false, error: "잘못된 카페 ID입니다." };
   const { client, error } = await getAuthorizedAdminClient();
   if (!client) return { ok: false, error: error ?? "권한 없음" };
 
@@ -111,6 +123,7 @@ export async function adminToggleCafeRoasteryAction(
 export async function adminDeleteCafeReviewAction(
   reviewId: string
 ): Promise<ActionResult<null>> {
+  if (!isValidUuid(reviewId)) return { ok: false, error: "잘못된 리뷰 ID입니다." };
   const { client, error } = await getAuthorizedAdminClient();
   if (!client) return { ok: false, error: error ?? "권한 없음" };
 
@@ -129,6 +142,10 @@ export async function adminUpdateUserRoleAction(
   targetUserId: string,
   nextRole: "user" | "admin"
 ): Promise<ActionResult<null>> {
+  if (!isValidUuid(targetUserId)) return { ok: false, error: "잘못된 사용자 ID입니다." };
+  if (nextRole !== "user" && nextRole !== "admin") {
+    return { ok: false, error: "잘못된 권한 값입니다." };
+  }
   const { access, client, error } = await getAuthorizedAdminClient();
   if (!client) return { ok: false, error: error ?? "권한 없음" };
 

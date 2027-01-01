@@ -6,7 +6,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await io();
   const siteUrl =
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ||
-    "https://brew-atlas.vercel.app";
+    "https://cofffeecommunity.vercel.app";
 
   const now = new Date();
 
@@ -28,12 +28,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: now,
       changeFrequency: "daily",
       priority: 0.9,
-    },
-    {
-      url: `${siteUrl}/beans`,
-      lastModified: now,
-      changeFrequency: "daily",
-      priority: 0.8,
     },
     {
       url: `${siteUrl}/terms`,

@@ -4,6 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createCafeSchema } from "@/lib/domain/schemas";
 import type { Cafe, CafeReview } from "@/lib/domain/types";
+import {
+  sanitizeHttpUrl,
+  sanitizeHttpUrlList,
+  sanitizeInstagramHandle,
+} from "@/lib/security/url";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const UUID_REGEX =
@@ -57,7 +62,8 @@ export async function saveCafeToCommunityAction(input: {
     is_roastery: input.is_roastery,
     tags: input.tags.filter((t) => t !== "실시간탐색").slice(0, 8),
     description: input.description ?? "",
-    instagram_handle: input.instagram_handle ?? null,
+    website_url: sanitizeHttpUrl(input.website_url),
+    instagram_handle: sanitizeInstagramHandle(input.instagram_handle),
   });
 
   if (!parsed.success) {
@@ -98,8 +104,8 @@ export async function saveCafeToCommunityAction(input: {
           ? ["스페셜티", "로스터리"]
           : ["스페셜티"],
     description: parsed.data.description,
-    website_url: input.website_url ?? null,
-    instagram_handle: parsed.data.instagram_handle ?? null,
+    website_url: sanitizeHttpUrl(parsed.data.website_url),
+    instagram_handle: sanitizeInstagramHandle(parsed.data.instagram_handle),
     created_by: user.id,
     external_source: input.external_source ?? null,
     external_id: input.external_id ?? null,
@@ -245,7 +251,7 @@ export async function createCafeReviewAction(input: {
       content: parsed.data.content,
       ordered_menus: parsed.data.ordered_menus,
       tags: parsed.data.tags,
-      photos: parsed.data.photos,
+      photos: sanitizeHttpUrlList(parsed.data.photos, 3),
       visited_at: visitedDate,
     })
     .select(

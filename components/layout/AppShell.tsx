@@ -22,6 +22,7 @@ import { NotificationBell } from "@/components/layout/NotificationBell";
 import { InstallAppButton } from "@/components/pwa/InstallAppButton";
 import { CafeRadioDock } from "@/components/radio/CafeRadioWidget";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import type { RegionSource } from "@/lib/geo/region";
 import { LocaleProvider, useLocale } from "@/lib/i18n/LocaleContext";
 import type { Locale } from "@/lib/i18n/translations";
 import {
@@ -32,7 +33,7 @@ import {
 
 const NAV_ITEMS = [
   { href: "/", labelKo: "커뮤니티", labelEn: "Community", icon: Coffee, requiresAuth: false },
-  { href: "/beans", labelKo: "원두 기록", labelEn: "Beans", icon: BookOpen, requiresAuth: false },
+  { href: "/beans", labelKo: "원두 기록", labelEn: "Beans", icon: BookOpen, requiresAuth: true },
   { href: "/bean-map", labelKo: "원두 지도", labelEn: "Bean Map", icon: Globe2, requiresAuth: false },
   { href: "/cafe-map", labelKo: "카페 지도", labelEn: "Cafe Map", icon: MapPin, requiresAuth: false },
   { href: "/profile", labelKo: "마이", labelEn: "Profile", icon: User, requiresAuth: true },
@@ -44,9 +45,12 @@ interface AppShellProps {
   initialLocale?: Locale;
   initialTheme?: ThemeMode;
   initialIsSignedIn?: boolean;
+  isDomesticUser?: boolean;
+  regionSource?: RegionSource;
   isAdmin?: boolean;
   profileDisplayName?: string | null;
   profileAvatarUrl?: string | null;
+  equippedBadgeEmoji?: string | null;
 }
 
 function AppShellInner({
@@ -55,6 +59,7 @@ function AppShellInner({
   isAdmin,
   profileDisplayName,
   profileAvatarUrl,
+  equippedBadgeEmoji,
 }: AppShellProps) {
   const pathname = usePathname();
   const { user, isSignedIn, openLoginModal, signOut } = useLoginModal();
@@ -86,7 +91,7 @@ function AppShellInner({
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       {/* Top Navigation */}
       <header className="sticky top-0 z-40 border-b border-border-subtle bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+        <div className="flex h-16 w-full items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
           <Link href="/" className="flex items-center gap-2 group shrink-0">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-espresso text-amber-50 shadow-sm transition-transform group-hover:scale-105">
               <Coffee className="h-5 w-5" />
@@ -212,6 +217,11 @@ function AppShellInner({
                     tone="espresso"
                     chars={1}
                   />
+                  {equippedBadgeEmoji && (
+                    <span className="text-xs leading-none" aria-hidden="true">
+                      {equippedBadgeEmoji}
+                    </span>
+                  )}
                   <span className="hidden sm:inline-block max-w-[72px] xl:max-w-[90px] truncate align-middle">
                     {userLabel}
                   </span>
@@ -259,7 +269,7 @@ function AppShellInner({
 
       {/* Footer (Terms, Privacy, Contact) */}
       <footer className="border-t border-border-subtle bg-surface/60 pb-20 lg:pb-0">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 py-4 text-xs text-[#7c6d63]">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 lg:px-8 py-4 text-xs text-[#7c6d63]">
           <div className="flex items-center gap-2">
             <span className="font-bold text-espresso">BrewAtlas</span>
             <span>·</span>
@@ -300,7 +310,11 @@ function AppShellInner({
       >
         <div
           className={`grid ${
-            visibleNavItems.length === 5 ? "grid-cols-5" : "grid-cols-4"
+            visibleNavItems.length === 5
+              ? "grid-cols-5"
+              : visibleNavItems.length === 4
+                ? "grid-cols-4"
+                : "grid-cols-3"
           }`}
         >
           {visibleNavItems.map(({ href, labelKo, labelEn, icon: Icon }) => {
@@ -330,9 +344,12 @@ export function AppShell({
   initialLocale = "ko",
   initialTheme = "light",
   initialIsSignedIn = false,
+  isDomesticUser = true,
+  regionSource = "accept_language",
   isAdmin = false,
   profileDisplayName = null,
   profileAvatarUrl = null,
+  equippedBadgeEmoji = null,
 }: AppShellProps) {
   return (
     <ThemeProvider initialTheme={initialTheme}>
@@ -340,12 +357,15 @@ export function AppShell({
         <LoginModalProvider
           isConfigured={!isDemoMode}
           initialIsSignedIn={initialIsSignedIn}
+          isDomesticUser={isDomesticUser}
+          regionSource={regionSource}
         >
           <AppShellInner
             isDemoMode={isDemoMode}
             isAdmin={isAdmin}
             profileDisplayName={profileDisplayName}
             profileAvatarUrl={profileAvatarUrl}
+            equippedBadgeEmoji={equippedBadgeEmoji}
           >
             {children}
           </AppShellInner>

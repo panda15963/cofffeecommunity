@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { GLOBAL_SPECIALTY_CAFES } from "@/lib/domain/global-cafes";
 import type { Cafe } from "@/lib/domain/types";
+import {
+  sanitizeHttpUrl,
+  sanitizeInstagramHandle,
+} from "@/lib/security/url";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -189,7 +193,12 @@ async function fetchLiveOsmCafes(
           cafeTags.push("작업하기좋은");
         }
 
-        const instagram = tags["contact:instagram"] || tags.instagram || null;
+        const rawWebsite = tags.website || tags["contact:website"] || null;
+        const rawInstagram = tags["contact:instagram"] || tags.instagram || null;
+        const safeInstagram = rawInstagram
+          ? sanitizeInstagramHandle(rawInstagram) ??
+            sanitizeHttpUrl(rawInstagram)
+          : null;
 
         cafes.push({
           id: `osm-${el.type}-${el.id}`,
@@ -206,12 +215,8 @@ async function fetchLiveOsmCafes(
             (tags.opening_hours
               ? `영업시간: ${tags.opening_hours}`
               : "실시간 지도 탐색으로 불러온 카페입니다. 리뷰나 북마크를 남기면 커뮤니티 DB에 저장됩니다."),
-          website_url: tags.website || tags["contact:website"] || null,
-          instagram_handle: instagram
-            ? instagram.startsWith("@") || instagram.startsWith("http")
-              ? instagram
-              : `@${instagram}`
-            : null,
+          website_url: sanitizeHttpUrl(rawWebsite),
+          instagram_handle: safeInstagram,
           cover_photo_url: null,
           avg_rating: 0,
           review_count: 0,
@@ -240,7 +245,12 @@ export async function GET(request: NextRequest) {
     !Number.isFinite(rawSouth) ||
     !Number.isFinite(rawWest) ||
     !Number.isFinite(rawNorth) ||
-    !Number.isFinite(rawEast)
+    !Number.isFinite(rawEast) ||
+    rawSouth < -90 ||
+    rawNorth > 90 ||
+    rawWest < -180 ||
+    rawEast > 180 ||
+    rawSouth > rawNorth
   ) {
     return NextResponse.json(
       { error: "유효한 지도 좌표 범위(south, west, north, east)가 필요합니다." },

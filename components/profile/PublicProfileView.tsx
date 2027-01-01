@@ -84,7 +84,7 @@ export function PublicProfileView({ data }: PublicProfileViewProps) {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-6">
+    <div className="w-full px-4 py-6 sm:px-6 lg:px-8 space-y-6">
       <Link
         href="/"
         className="inline-flex items-center gap-1 text-xs font-semibold text-[#6e6056] hover:text-espresso"

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Compass, Sparkles, Sprout } from "lucide-react";
+import { TasteMatcherQuiz } from "@/components/beans/TasteMatcherQuiz";
 import { CountryFlag } from "@/components/ui/CountryFlag";
 import { GLOBAL_COFFEE_FARMS } from "@/lib/domain/global-coffee-farms";
 import {
@@ -87,10 +88,10 @@ export function TasteAnalyticsCard({
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
 
-  // 4-Axis SVG Radar coordinates
-  const cx = 110;
-  const cy = 105;
-  const maxR = 72;
+  // 4-Axis SVG Radar coordinates (wide horizontal viewBox so left/right labels never clip)
+  const cx = 170;
+  const cy = 115;
+  const maxR = 68;
   const axes = [
     { label: isEn ? "Acidity" : "산미", value: avg.acidity, angle: 0 },
     { label: isEn ? "Sweetness" : "단맛", value: avg.sweetness, angle: 90 },
@@ -136,8 +137,8 @@ export function TasteAnalyticsCard({
         {/* 4-Axis Radar Chart SVG */}
         <div className="md:col-span-5 flex flex-col items-center justify-center rounded-2xl bg-background p-4">
           <svg
-            viewBox="0 0 220 210"
-            className="h-48 w-48"
+            viewBox="0 0 340 230"
+            className="h-52 w-full max-w-[320px] overflow-visible"
             role="img"
             aria-label="4축 커피 취향 레이더 차트"
           >
@@ -187,14 +188,17 @@ export function TasteAnalyticsCard({
             {/* Vertex Dots & Labels */}
             {axes.map((a) => {
               const pt = polarToSvg(cx, cy, (a.value / 5) * maxR, a.angle);
-              const lbl = polarToSvg(cx, cy, maxR + 20, a.angle);
+              const labelOffset = a.angle === 0 || a.angle === 180 ? 18 : 12;
+              const lbl = polarToSvg(cx, cy, maxR + labelOffset, a.angle);
+              const textAnchor =
+                a.angle === 90 ? "start" : a.angle === 270 ? "end" : "middle";
               return (
                 <g key={a.label}>
                   <circle cx={pt.x} cy={pt.y} r={3.5} fill="#4a2c1d" />
                   <text
                     x={lbl.x}
                     y={lbl.y}
-                    textAnchor="middle"
+                    textAnchor={textAnchor}
                     dominantBaseline="central"
                     fontSize="11"
                     fontWeight="700"
@@ -317,6 +321,20 @@ export function TasteAnalyticsCard({
           </div>
         </div>
       </div>
+      {/* Interactive 3-Step Taste Matcher Quiz */}
+      <TasteMatcherQuiz
+        origins={personalOrigins.map((o) => ({
+          id: o.origin_id,
+          country_code: o.country_code,
+          country_name: o.country_name,
+          country_name_ko: o.country_name_ko,
+          region_name: o.region_name,
+          region_name_ko: o.region_name_ko,
+          notes: o.top_flavors,
+        }))}
+        defaultOpen={logs.length === 0}
+        compact
+      />
     </section>
   );
 }

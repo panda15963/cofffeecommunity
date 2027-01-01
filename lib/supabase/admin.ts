@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { getShopItemById, parseStoredBeanEconomy } from "@/lib/economy/beansEconomy";
 import { getSupabaseEnv } from "./env";
 import { createSupabaseServerClient } from "./server";
 
@@ -9,6 +10,7 @@ export interface AdminAccessResult {
   email: string | null;
   displayName: string | null;
   avatarUrl: string | null;
+  equippedBadgeEmoji: string | null;
   role: "admin" | "user" | null;
 }
 
@@ -49,6 +51,7 @@ export async function getAdminAccess(): Promise<AdminAccessResult> {
       email: null,
       displayName: null,
       avatarUrl: null,
+      equippedBadgeEmoji: null,
       role: null,
     };
   }
@@ -65,6 +68,7 @@ export async function getAdminAccess(): Promise<AdminAccessResult> {
       email: null,
       displayName: null,
       avatarUrl: null,
+      equippedBadgeEmoji: null,
       role: null,
     };
   }
@@ -123,6 +127,12 @@ export async function getAdminAccess(): Promise<AdminAccessResult> {
     if (isEnvAdmin) dbRole = "admin";
   }
 
+  const storedEconomy = parseStoredBeanEconomy(
+    (user.app_metadata as Record<string, unknown> | undefined)?.bean_economy
+  );
+  const equippedBadgeEmoji =
+    getShopItemById(storedEconomy.equippedBadgeId)?.emoji ?? null;
+
   const isAdmin = dbRole === "admin" || isEnvAdmin;
   return {
     isSignedIn: true,
@@ -131,6 +141,7 @@ export async function getAdminAccess(): Promise<AdminAccessResult> {
     email,
     displayName,
     avatarUrl,
+    equippedBadgeEmoji,
     role: isAdmin ? "admin" : "user",
   };
 }

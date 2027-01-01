@@ -856,6 +856,7 @@ export function BeanOriginMap({
         filter: ["has", "point_count"],
         layout: {
           "text-field": ["get", "point_count_abbreviated"],
+          "text-font": ["Noto Sans Bold"],
           "text-size": 12,
           "text-allow-overlap": true,
         },
@@ -1089,7 +1090,7 @@ export function BeanOriginMap({
     onlyTasted;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-5">
+    <div className="w-full px-4 py-6 sm:px-6 lg:px-8 space-y-5">
       {/* Header Banner — Origin Green Theme */}
       <div className="flex flex-col gap-4 rounded-3xl border border-origin/25 bg-gradient-to-r from-[#1f4230] to-[#2b5c43] p-5 sm:p-6 text-emerald-50 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-1.5">

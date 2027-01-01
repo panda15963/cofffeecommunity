@@ -12,15 +12,19 @@ import {
   User as UserIcon,
   UserPlus,
 } from "lucide-react";
+import type { RegionSource } from "@/lib/geo/region";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-export type AuthMode = "signin" | "signup" | "magic" | "reset";
+export type AuthMode = "signin" | "signup" | "reset";
 
 interface AuthCardContentProps {
   isConfigured: boolean;
+  isDomesticUser?: boolean;
+  regionSource?: RegionSource;
   redirectPath?: string;
   initialMode?: AuthMode;
+  initialErrorCode?: string | null;
   idPrefix?: string;
   onSuccess?: () => void;
   onCloseNotConfigured?: () => void;
@@ -61,26 +65,47 @@ function translateAuthError(raw: string, isEn: boolean): string {
 
 export function AuthCardContent({
   isConfigured,
+  isDomesticUser = true,
+  regionSource = "accept_language",
   redirectPath = "/",
   initialMode = "signin",
+  initialErrorCode = null,
   idPrefix = "auth",
   onSuccess,
   onCloseNotConfigured,
 }: AuthCardContentProps) {
-  const { isEn, pick } = useLocale();
+  const { locale, isEn, pick } = useLocale();
   const [mode, setMode] = useState<AuthMode>(initialMode);
+
+  // In production with Vercel/Cloudflare Geo-IP headers, show Kakao only for KR visitors.
+  // In local dev without Geo-IP headers, mirror the KR/EN toggle so both views can be tested easily.
+  const showKakao =
+    regionSource === "geo_header" ? isDomesticUser : locale === "ko";
 
   const [nickname, setNickname] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [agreeTerms, setAgreeTerms] = useState(true);
+  const [agreeTerms, setAgreeTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  const initialBannerMessage =
+    initialErrorCode === "not_registered"
+      ? pick(
+          "가입되지 않은 소셜 계정입니다. 아래 회원가입 탭에서 먼저 회원가입을 진행해 주세요.",
+          "This social account is not registered yet. Please sign up first below."
+        )
+      : initialErrorCode === "auth_callback_failed"
+        ? pick(
+            "소셜 인증 처리 중 오류가 발생했습니다. 다시 시도해 주세요.",
+            "Social sign-in could not be completed. Please try again."
+          )
+        : "";
+
   const [status, setStatus] = useState<"idle" | "loading" | "sent" | "error">(
-    "idle"
+    initialBannerMessage ? "error" : "idle"
   );
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(initialBannerMessage);
 
   function switchMode(nextMode: AuthMode) {
     setMode(nextMode);
@@ -89,16 +114,28 @@ export function AuthCardContent({
   }
 
   async function handleOAuth(provider: "google" | "kakao") {
+    if (mode === "signup" && !agreeTerms) {
+      setStatus("error");
+      setMessage(
+        pick(
+          "회원가입을 진행하려면 이용약관 및 개인정보처리방침에 동의해 주세요.",
+          "Please agree to the Terms of Service and Privacy Policy to sign up."
+        )
+      );
+      return;
+    }
+
     const supabase = createSupabaseBrowserClient();
     if (!supabase) return;
 
     setStatus("loading");
     setMessage("");
     const redirectNext = encodeURIComponent(redirectPath || "/");
+    const intent = mode === "signup" ? "signup" : "signin";
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${redirectNext}`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${redirectNext}&intent=${intent}`,
       },
     });
     if (error) {
@@ -231,35 +268,6 @@ export function AuthCardContent({
     );
   }
 
-  async function handleMagicLink(e: React.FormEvent) {
-    e.preventDefault();
-    const supabase = createSupabaseBrowserClient();
-    if (!supabase) return;
-
-    setStatus("loading");
-    setMessage("");
-    const redirectNext = encodeURIComponent(redirectPath || "/");
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${redirectNext}`,
-      },
-    });
-
-    if (error) {
-      setStatus("error");
-      setMessage(translateAuthError(error.message, isEn));
-    } else {
-      setStatus("sent");
-      setMessage(
-        pick(
-          "입력하신 이메일로 로그인 링크를 보냈습니다. 메일함을 확인해 주세요.",
-          "We sent a magic sign-in link to your email. Please check your inbox."
-        )
-      );
-    }
-  }
-
   async function handleResetPassword(e: React.FormEvent) {
     e.preventDefault();
     const supabase = createSupabaseBrowserClient();
@@ -332,7 +340,7 @@ export function AuthCardContent({
           type="button"
           onClick={() => switchMode("signin")}
           className={`rounded-xl py-2 transition ${
-            mode === "signin" || mode === "magic" || mode === "reset"
+            mode === "signin" || mode === "reset"
               ? "bg-surface text-espresso shadow-xs"
               : "text-[#6e6056] hover:text-espresso"
           }`}
@@ -352,28 +360,56 @@ export function AuthCardContent({
         </button>
       </div>
 
-      {/* Social OAuth Buttons (compact in signup, prominent in signin) */}
+      {/* Social OAuth Buttons (Domestic KR: Google + Kakao, Overseas: Google only) */}
       {(mode === "signin" || mode === "signup") && (
         <>
-          <div className="grid grid-cols-2 gap-2">
+          <div
+            className={
+              showKakao ? "grid grid-cols-2 gap-2" : "grid grid-cols-1"
+            }
+          >
             <button
               type="button"
               onClick={() => handleOAuth("google")}
               disabled={status === "loading"}
               className="flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-white px-3 py-2.5 text-xs font-semibold text-espresso transition hover:bg-surface-muted disabled:opacity-60"
             >
-              {pick("Google 계속하기", "Google")}
+              {mode === "signup"
+                ? pick(
+                    showKakao ? "Google로 가입" : "Google 계정으로 가입",
+                    "Sign up with Google"
+                  )
+                : pick(
+                    showKakao ? "Google 로그인" : "Google 계정으로 로그인",
+                    "Continue with Google"
+                  )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => handleOAuth("kakao")}
-              disabled={status === "loading"}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-[#FEE500] px-3 py-2.5 text-xs font-semibold text-[#191919] transition hover:brightness-95 disabled:opacity-60"
-            >
-              {pick("카카오 계속하기", "Kakao")}
-            </button>
+            {showKakao && (
+              <button
+                type="button"
+                onClick={() => handleOAuth("kakao")}
+                disabled={status === "loading"}
+                className="flex items-center justify-center gap-1.5 rounded-xl bg-[#FEE500] px-3 py-2.5 text-xs font-semibold text-[#191919] transition hover:brightness-95 disabled:opacity-60"
+              >
+                {mode === "signup"
+                  ? pick("카카오로 가입", "Sign up · Kakao")
+                  : pick("카카오 로그인", "Kakao")}
+              </button>
+            )}
           </div>
+
+          <p className="text-center text-[11px] text-[#8a7c71]">
+            {mode === "signup"
+              ? pick(
+                  "소셜 인증 후 닉네임 설정과 약관 동의를 거쳐 가입이 완료됩니다.",
+                  "After social auth, you'll choose a nickname & confirm terms."
+                )
+              : pick(
+                  "가입된 소셜 계정만 로그인됩니다. 처음이라면 회원가입 탭을 이용해 주세요.",
+                  "Existing members only. New users please use the Sign Up tab."
+                )}
+          </p>
 
           <div className="relative py-0.5">
             <div className="absolute inset-0 flex items-center">
@@ -469,14 +505,8 @@ export function AuthCardContent({
               : pick("이메일로 로그인", "Sign In with Email")}
           </button>
 
-          <div className="flex items-center justify-between pt-0.5 text-[11px] text-[#7c6d63]">
-            <button
-              type="button"
-              onClick={() => switchMode("magic")}
-              className="hover:text-espresso hover:underline"
-            >
-              {pick("비밀번호 없이 메일 링크로 로그인", "Use email magic link")}
-            </button>
+          <p className="pt-0.5 text-center text-[11px] text-[#7c6d63]">
+            {pick("아직 계정이 없으신가요? ", "Don't have an account? ")}
             <button
               type="button"
               onClick={() => switchMode("signup")}
@@ -484,7 +514,7 @@ export function AuthCardContent({
             >
               {pick("직접 회원가입", "Create account")}
             </button>
-          </div>
+          </p>
         </form>
       )}
 
@@ -643,51 +673,7 @@ export function AuthCardContent({
         </form>
       )}
 
-      {/* MODE 3: Passwordless Magic Link */}
-      {mode === "magic" && (
-        <form onSubmit={handleMagicLink} className="space-y-3">
-          <p className="text-xs text-[#6e6056]">
-            {pick(
-              "이메일 주소를 입력하면 비밀번호 없이 로그인할 수 있는 1회용 링크를 보내드립니다.",
-              "Enter your email to receive a one-time passwordless sign-in link."
-            )}
-          </p>
-          <div>
-            <label
-              htmlFor={`${idPrefix}-magic-email`}
-              className="mb-1 block text-xs font-medium text-[#5f5248]"
-            >
-              {pick("이메일 주소", "Email Address")}
-            </label>
-            <input
-              id={`${idPrefix}-magic-email`}
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="brewer@example.com"
-              className="w-full rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-sm outline-none focus:border-caramel"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={status === "loading"}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-espresso px-4 py-3 text-sm font-semibold text-amber-50 transition hover:bg-espresso/90 disabled:opacity-60"
-          >
-            <Mail className="h-4 w-4" />
-            {pick("이메일 로그인 링크 받기", "Send Magic Link")}
-          </button>
-          <button
-            type="button"
-            onClick={() => switchMode("signin")}
-            className="w-full text-center text-[11px] font-medium text-[#7c6d63] hover:text-espresso hover:underline"
-          >
-            {pick("이메일·비밀번호 로그인으로 돌아가기", "Back to password sign-in")}
-          </button>
-        </form>
-      )}
-
-      {/* MODE 4: Password Reset */}
+      {/* MODE 3: Password Reset */}
       {mode === "reset" && (
         <form onSubmit={handleResetPassword} className="space-y-3">
           <p className="text-xs text-[#6e6056]">

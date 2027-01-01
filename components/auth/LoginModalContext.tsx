@@ -11,6 +11,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Coffee, X } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { AuthCardContent } from "@/components/auth/AuthCardContent";
+import type { RegionSource } from "@/lib/geo/region";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -38,12 +39,16 @@ interface LoginModalProviderProps {
   children: React.ReactNode;
   isConfigured: boolean;
   initialIsSignedIn?: boolean;
+  isDomesticUser?: boolean;
+  regionSource?: RegionSource;
 }
 
 export function LoginModalProvider({
   children,
   isConfigured,
   initialIsSignedIn = false,
+  isDomesticUser = true,
+  regionSource = "accept_language",
 }: LoginModalProviderProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -163,6 +168,8 @@ export function LoginModalProvider({
             <AuthCardContent
               key={modalSessionKey}
               isConfigured={isConfigured}
+              isDomesticUser={isDomesticUser}
+              regionSource={regionSource}
               redirectPath={pathname || "/"}
               initialMode="signin"
               idPrefix="modal"

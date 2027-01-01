@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createHomeCafePostSchema } from "@/lib/domain/schemas";
 import type { BrewMethod, BrewRecipe, HomeCafePost } from "@/lib/domain/types";
+import { sanitizeHttpUrlList } from "@/lib/security/url";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ActionResult } from "./cafes";
 
@@ -72,6 +73,16 @@ export async function createHomeCafePostAction(input: {
       ? parsed.data.bean_log_id
       : null;
 
+  const safeRecipe: BrewRecipe = {
+    category: parsed.data.recipe.category,
+    dose_g: parsed.data.recipe.dose_g,
+    water_ml: parsed.data.recipe.water_ml,
+    water_temp_c: parsed.data.recipe.water_temp_c,
+    grind_size: parsed.data.recipe.grind_size,
+    total_time_sec: parsed.data.recipe.total_time_sec,
+    steps: Array.isArray(input.recipe.steps) ? input.recipe.steps : undefined,
+  };
+
   const { data, error } = await supabase
     .from("homecafe_posts")
     .insert({
@@ -80,9 +91,9 @@ export async function createHomeCafePostAction(input: {
       title: parsed.data.title,
       content: parsed.data.content,
       brew_method: parsed.data.brew_method,
-      recipe: input.recipe,
+      recipe: safeRecipe,
       gear_tags: parsed.data.gear_tags,
-      photos: (input.photos ?? []).slice(0, 3),
+      photos: sanitizeHttpUrlList(input.photos, 3),
     })
     .select(
       `
@@ -203,6 +214,31 @@ export async function updateHomeCafePostAction(
       ? parsed.data.bean_log_id
       : null;
 
+  // Preserve server-controlled economy fields (tip_beans, accepted_comment_id) when editing
+  const { data: existingPost } = await supabase
+    .from("homecafe_posts")
+    .select("recipe")
+    .eq("id", postId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  const existingRecipe = (existingPost?.recipe ?? {}) as BrewRecipe;
+  const mergedRecipe: BrewRecipe = {
+    category: parsed.data.recipe.category,
+    dose_g: parsed.data.recipe.dose_g,
+    water_ml: parsed.data.recipe.water_ml,
+    water_temp_c: parsed.data.recipe.water_temp_c,
+    grind_size: parsed.data.recipe.grind_size,
+    total_time_sec: parsed.data.recipe.total_time_sec,
+    steps: Array.isArray(input.recipe.steps) ? input.recipe.steps : undefined,
+    ...(typeof existingRecipe.tip_beans === "number"
+      ? { tip_beans: existingRecipe.tip_beans }
+      : {}),
+    ...(existingRecipe.accepted_comment_id
+      ? { accepted_comment_id: existingRecipe.accepted_comment_id }
+      : {}),
+  };
+
   const { data, error } = await supabase
     .from("homecafe_posts")
     .update({
@@ -210,9 +246,9 @@ export async function updateHomeCafePostAction(
       title: parsed.data.title,
       content: parsed.data.content,
       brew_method: parsed.data.brew_method,
-      recipe: input.recipe,
+      recipe: mergedRecipe,
       gear_tags: parsed.data.gear_tags,
-      photos: (input.photos ?? []).slice(0, 3),
+      photos: sanitizeHttpUrlList(input.photos, 3),
     })
     .eq("id", postId)
     .eq("user_id", user.id)

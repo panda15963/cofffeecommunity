@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://brew-atlas.vercel.app"
+    process.env.NEXT_PUBLIC_SITE_URL || "https://cofffeecommunity.vercel.app"
   ),
   title: {
     default: "BrewAtlas — 전 세계 카페·원두 지도 & 홈카페 커뮤니티",

@@ -179,6 +179,8 @@ export interface BrewRecipe {
   grind_size?: string;
   total_time_sec?: number;
   steps?: BrewStep[];
+  tip_beans?: number;
+  accepted_comment_id?: string | null;
 }
 
 export interface HomeCafePost {

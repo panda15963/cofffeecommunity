@@ -24,6 +24,8 @@ export async function createCafeCollectionAction(input: {
   city_tag?: string;
 }): Promise<ActionResult<CafeCollection>> {
   const title = input.title.trim();
+  const description = (input.description ?? "").trim().slice(0, 300);
+  const cityTag = (input.city_tag ?? "").trim().slice(0, 40);
   if (title.length < 2 || title.length > 80) {
     return { ok: false, error: "투어 제목을 2~80자로 입력해 주세요." };
   }
@@ -38,8 +40,8 @@ export async function createCafeCollectionAction(input: {
         id: `demo-col-${slug}`,
         user_id: "demo-user",
         title,
-        description: input.description?.trim() ?? "",
-        city_tag: input.city_tag?.trim() ?? "",
+        description,
+        city_tag: cityTag,
         share_slug: slug,
         is_public: true,
         created_at: new Date().toISOString(),
@@ -65,8 +67,8 @@ export async function createCafeCollectionAction(input: {
     .insert({
       user_id: user.id,
       title,
-      description: input.description?.trim() ?? "",
-      city_tag: input.city_tag?.trim() ?? "",
+      description,
+      city_tag: cityTag,
       share_slug: shareSlug,
       is_public: true,
     })
@@ -120,10 +122,20 @@ export async function addCafeToCollectionAction(
     return { ok: false, requiresAuth: true, error: "로그인이 필요합니다." };
   }
 
+  const { data: ownedCol } = await supabase
+    .from("cafe_collections")
+    .select("id")
+    .eq("id", collectionId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!ownedCol) {
+    return { ok: false, error: "본인의 투어 컬렉션에만 카페를 추가할 수 있습니다." };
+  }
+
   const { error } = await supabase.from("cafe_collection_items").insert({
     collection_id: collectionId,
     cafe_id: cafeId,
-    note: note.trim(),
+    note: note.trim().slice(0, 240),
   });
 
   if (error && !error.message.includes("duplicate")) {
@@ -151,6 +163,16 @@ export async function removeCafeFromCollectionAction(
   } = await supabase.auth.getUser();
   if (!user) {
     return { ok: false, requiresAuth: true, error: "로그인이 필요합니다." };
+  }
+
+  const { data: ownedCol } = await supabase
+    .from("cafe_collections")
+    .select("id")
+    .eq("id", collectionId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!ownedCol) {
+    return { ok: false, error: "본인의 투어 컬렉션에서만 카페를 삭제할 수 있습니다." };
   }
 
   const { error } = await supabase

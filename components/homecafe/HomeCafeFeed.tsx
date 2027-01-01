@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Award,
   BookOpen,
   Bookmark,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
   Coffee,
+  Coins,
   Flame,
   Globe2,
   Heart,
@@ -27,16 +31,22 @@ import {
   Scale,
   Search,
   Send,
+  Share2,
   Sparkles,
   Thermometer,
   Timer,
   Trash2,
+  Trophy,
   UserCheck,
   UserPlus,
   Users,
   Wrench,
   X,
 } from "lucide-react";
+import {
+  acceptQaAnswerAction,
+  tipPostAuthorAction,
+} from "@/app/actions/economy";
 import {
   addPostCommentAction,
   createHomeCafePostAction,
@@ -49,11 +59,18 @@ import {
 } from "@/app/actions/homecafe";
 import { toggleFollowUserAction } from "@/app/actions/social";
 import { useLoginModal } from "@/components/auth/LoginModalContext";
+import { DailyCheckinCard } from "@/components/economy/DailyCheckinCard";
 import { BrewTimerModal } from "@/components/homecafe/BrewTimerModal";
 import { ImageUploader } from "@/components/ui/ImageUploader";
 import { ReportButton } from "@/components/ui/ReportButton";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { formatSeconds } from "@/lib/domain/constants";
+import {
+  BEAN_REWARD_RULES,
+  resolveBrewerTier,
+  type BeanEconomySnapshot,
+  type LeaderboardBrewer,
+} from "@/lib/economy/beansEconomy";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import {
   BREW_METHOD_I18N,
@@ -74,6 +91,8 @@ interface HomeCafeFeedProps {
   initialLikedPostIds?: string[];
   initialSavedPostIds?: string[];
   initialFollowingUserIds?: string[];
+  economySnapshot?: BeanEconomySnapshot | null;
+  leaderboard?: LeaderboardBrewer[];
   stats: {
     beanCount: number;
     originCount: number;
@@ -231,8 +250,11 @@ export function HomeCafeFeed({
   initialLikedPostIds = [],
   initialSavedPostIds = [],
   initialFollowingUserIds = [],
+  economySnapshot = null,
+  leaderboard = [],
   stats,
 }: HomeCafeFeedProps) {
+  const router = useRouter();
   const { user, openLoginModal } = useLoginModal();
   const { locale, isEn, pick } = useLocale();
 
@@ -295,6 +317,62 @@ export function HomeCafeFeed({
   const [postError, setPostError] = useState<string | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [postNotice, setPostNotice] = useState<string | null>(null);
+  const [tippedPostIds, setTippedPostIds] = useState<Record<string, boolean>>(
+    () =>
+      Object.fromEntries(
+        (economySnapshot?.tippedPostIds ?? []).map((id) => [id, true])
+      )
+  );
+  const [tippingPostId, setTippingPostId] = useState<string | null>(null);
+  const [acceptingCommentId, setAcceptingCommentId] = useState<string | null>(
+    null
+  );
+  const [copiedPostId, setCopiedPostId] = useState<string | null>(null);
+  const [readerFeedback, setReaderFeedback] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
+  const deepLinkCheckedRef = useRef(false);
+
+  const displayLeaderboard = useMemo<LeaderboardBrewer[]>(() => {
+    if (leaderboard.length > 0) return leaderboard;
+    const map = new Map<
+      string,
+      {
+        displayName: string;
+        username: string;
+        avatarUrl: string | null;
+        posts: number;
+        points: number;
+      }
+    >();
+    for (const p of posts) {
+      const cur = map.get(p.user_id) ?? {
+        displayName: p.author_name,
+        username: p.author_username,
+        avatarUrl: p.author_avatar_url ?? null,
+        posts: 0,
+        points: 0,
+      };
+      cur.posts += 1;
+      cur.points += BEAN_REWARD_RULES.post + p.like_count * 5;
+      map.set(p.user_id, cur);
+    }
+    return Array.from(map.entries())
+      .map(([userId, item]) => ({
+        userId,
+        displayName: item.displayName,
+        username: item.username,
+        avatarUrl: item.avatarUrl,
+        points: item.points,
+        postsCount: item.posts,
+        beanLogsCount: 0,
+        commentsCount: 0,
+        tier: resolveBrewerTier(item.points).tier,
+      }))
+      .sort((a, b) => b.points - a.points)
+      .slice(0, 5);
+  }, [leaderboard, posts]);
 
   function handleSelectBoard(next: BoardFilter) {
     setActiveBoard(next);
@@ -304,6 +382,23 @@ export function HomeCafeFeed({
       setSortMode("latest");
     }
   }
+
+  const syncPostQueryParam = useCallback((postId: string | null) => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (postId) {
+      url.searchParams.set("post", postId);
+    } else {
+      url.searchParams.delete("post");
+    }
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+  }, []);
+
+  const closePostReader = useCallback(() => {
+    setReadingPostId(null);
+    setReaderFeedback(null);
+    syncPostQueryParam(null);
+  }, [syncPostQueryParam]);
 
   // Close topmost open modal on Escape
   useEffect(() => {
@@ -316,13 +411,13 @@ export function HomeCafeFeed({
           setShowComposer(false);
           setEditingPostId(null);
         } else if (readingPostId) {
-          setReadingPostId(null);
+          closePostReader();
         }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [timerPost, readingPostId, showComposer]);
+  }, [timerPost, readingPostId, showComposer, closePostReader]);
 
   const boardCounts = useMemo(() => {
     const counts: Record<CommunityBoardCategory, number> = {
@@ -396,17 +491,181 @@ export function HomeCafeFeed({
     return found ? localizeSamplePost(found, locale) : null;
   }, [posts, readingPostId, locale]);
 
-  async function openPostReader(postId: string) {
-    setReadingPostId(postId);
-    setCommentDraft("");
-    if (commentsByPost[postId]) return;
+  const openPostReader = useCallback(
+    async (postId: string) => {
+      setReadingPostId(postId);
+      setCommentDraft("");
+      setReaderFeedback(null);
+      syncPostQueryParam(postId);
 
-    setLoadingCommentsPostId(postId);
-    const res = await getPostCommentsAction(postId);
-    setLoadingCommentsPostId((cur) => (cur === postId ? null : cur));
-    if (res.ok && res.data) {
-      setCommentsByPost((prev) => ({ ...prev, [postId]: res.data ?? [] }));
+      if (commentsByPost[postId]) return;
+
+      setLoadingCommentsPostId(postId);
+      const res = await getPostCommentsAction(postId);
+      setLoadingCommentsPostId((cur) => (cur === postId ? null : cur));
+      if (res.ok && res.data) {
+        setCommentsByPost((prev) => ({ ...prev, [postId]: res.data ?? [] }));
+      }
+    },
+    [commentsByPost, syncPostQueryParam]
+  );
+
+  // Auto-open shared deep-link `/?post=<id>` on initial page load
+  useEffect(() => {
+    if (deepLinkCheckedRef.current || typeof window === "undefined") return;
+    deepLinkCheckedRef.current = true;
+    const sharedPostId = new URLSearchParams(window.location.search).get("post");
+    if (!sharedPostId) return;
+    if (initialPosts.some((p) => p.id === sharedPostId)) {
+      queueMicrotask(() => {
+        void openPostReader(sharedPostId);
+      });
     }
+  }, [initialPosts, openPostReader]);
+
+  async function handleSharePost(post: HomeCafePost) {
+    if (typeof window === "undefined") return;
+    const shareUrl = `${window.location.origin}/?post=${encodeURIComponent(post.id)}`;
+
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: post.title,
+          text: post.content.slice(0, 90),
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedPostId(post.id);
+      setReaderFeedback({
+        type: "ok",
+        text: pick(
+          "게시글 공유 링크를 복사했습니다!",
+          "Shareable post link copied!"
+        ),
+      });
+      window.setTimeout(() => {
+        setCopiedPostId((cur) => (cur === post.id ? null : cur));
+      }, 2400);
+    } catch {
+      setReaderFeedback({
+        type: "err",
+        text: pick(
+          "링크 복사에 실패했습니다. 주소창의 URL을 복사해 주세요.",
+          "Could not copy link. Copy the URL from your address bar."
+        ),
+      });
+    }
+  }
+
+  async function handleTipPost(postId: string) {
+    if (!user) {
+      openLoginModal();
+      return;
+    }
+    setTippingPostId(postId);
+    setReaderFeedback(null);
+    const res = await tipPostAuthorAction(postId);
+    setTippingPostId(null);
+
+    if (res.requiresAuth) {
+      openLoginModal();
+      return;
+    }
+    if (!res.ok || !res.data) {
+      setReaderFeedback({
+        type: "err",
+        text: res.error ?? pick("원두 선물에 실패했습니다.", "Failed to send tip."),
+      });
+      return;
+    }
+
+    const nextTipTotal = res.data.postTipTotal;
+    setTippedPostIds((prev) => ({ ...prev, [postId]: true }));
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId
+          ? { ...p, recipe: { ...p.recipe, tip_beans: nextTipTotal } }
+          : p
+      )
+    );
+    setReaderFeedback({
+      type: "ok",
+      text: pick(
+        `작성자에게 ${BEAN_REWARD_RULES.postTipAmount} 원두를 응원 선물했습니다!`,
+        `Sent ${BEAN_REWARD_RULES.postTipAmount} Beans to the author!`
+      ),
+    });
+    router.refresh();
+  }
+
+  async function handleAcceptQaAnswer(postId: string, commentId: string) {
+    if (!user) {
+      openLoginModal();
+      return;
+    }
+    setAcceptingCommentId(commentId);
+    setReaderFeedback(null);
+    const res = await acceptQaAnswerAction(postId, commentId);
+    setAcceptingCommentId(null);
+
+    if (res.requiresAuth) {
+      openLoginModal();
+      return;
+    }
+    if (!res.ok || !res.data) {
+      setReaderFeedback({
+        type: "err",
+        text:
+          res.error ??
+          pick("답변 채택에 실패했습니다.", "Failed to accept answer."),
+      });
+      return;
+    }
+
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              recipe: {
+                ...p.recipe,
+                accepted_comment_id: res.data?.acceptedCommentId ?? commentId,
+              },
+            }
+          : p
+      )
+    );
+    setReaderFeedback({
+      type: "ok",
+      text: pick(
+        `답변을 채택했습니다! 답변자에게 +${BEAN_REWARD_RULES.qaAccepted} 원두, 작성자에게 +${BEAN_REWARD_RULES.qaAuthorThankYou} 원두가 적립되었습니다.`,
+        `Answer accepted! +${BEAN_REWARD_RULES.qaAccepted} Beans awarded to the helper and +${BEAN_REWARD_RULES.qaAuthorThankYou} to you.`
+      ),
+    });
+    router.refresh();
+  }
+
+  function handleOpenStandaloneCalculator() {
+    setTimerPost({
+      key: `standalone-calc-${Date.now()}`,
+      title: pick("나만의 추출 비율 계산기", "Brew Ratio Calculator"),
+      brewMethod: "pour_over",
+      recipe: {
+        dose_g: 15,
+        water_ml: 240,
+        water_temp_c: 92,
+        total_time_sec: 150,
+      },
+    });
   }
 
   async function handleToggleFollow(targetUserId: string) {
@@ -754,8 +1013,8 @@ export function HomeCafeFeed({
   const activeComposerBoard = getBoardMeta(boardCategory);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
-      <div className="grid items-start gap-6 lg:grid-cols-[248px_minmax(0,1fr)]">
+    <div className="w-full px-4 py-5 sm:px-6 lg:px-8">
+      <div className="grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         {/* LEFT SIDEBAR — Classic Naver Cafe Directory */}
         <aside className="hidden lg:block sticky top-20 space-y-4">
           {/* Cafe Info & Write CTA Card */}
@@ -795,15 +1054,28 @@ export function HomeCafeFeed({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleOpenNewPost}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-espresso py-2.5 text-xs font-bold text-amber-50 shadow-xs transition hover:bg-espresso/90"
-            >
-              <PenSquare className="h-4 w-4" />
-              {pick("카페 글쓰기", "Write a Post")}
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={handleOpenNewPost}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-espresso py-2.5 text-xs font-bold text-amber-50 shadow-xs transition hover:bg-espresso/90"
+              >
+                <PenSquare className="h-4 w-4" />
+                {pick("카페 글쓰기", "Write a Post")}
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenStandaloneCalculator}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-caramel/35 bg-caramel/10 py-2 text-xs font-bold text-caramel transition hover:bg-caramel/20"
+              >
+                <Scale className="h-3.5 w-3.5" />
+                {pick("추출 비율 계산기 · 타이머", "Brew Ratio Calculator")}
+              </button>
+            </div>
           </div>
+
+          {/* Coffee Bean Wallet & Daily Check-In Widget */}
+          <DailyCheckinCard initialSnapshot={economySnapshot} />
 
           {/* Board List Navigation */}
           <nav
@@ -897,13 +1169,15 @@ export function HomeCafeFeed({
             <div className="my-2 border-t border-border-subtle pt-2 px-2 text-[10px] font-bold uppercase tracking-wider text-[#8a7c71]">
               {pick("바로가기", "Explore")}
             </div>
-            <Link
-              href="/beans"
-              className="flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs text-[#6e6056] hover:bg-surface-muted hover:text-espresso"
-            >
-              <BookOpen className="h-3.5 w-3.5 text-caramel" />
-              {pick("원두 테이스팅 노트", "Bean Tasting Logs")}
-            </Link>
+            {user && (
+              <Link
+                href="/beans"
+                className="flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs text-[#6e6056] hover:bg-surface-muted hover:text-espresso"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-caramel" />
+                {pick("원두 테이스팅 노트", "Bean Tasting Logs")}
+              </Link>
+            )}
             <Link
               href="/bean-map"
               className="flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs text-[#6e6056] hover:bg-surface-muted hover:text-espresso"
@@ -919,6 +1193,65 @@ export function HomeCafeFeed({
               {pick("전 세계 카페 지도", "Global Cafe Map")}
             </Link>
           </nav>
+
+          {/* Monthly Active Baristas Leaderboard */}
+          {displayLeaderboard.length > 0 && (
+            <div className="rounded-2xl border border-border-subtle bg-surface p-4 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-espresso">
+                  <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                  {pick("이달의 바리스타 TOP 5", "Top Brewers")}
+                </span>
+                <span className="text-[10px] font-semibold text-[#8a7c71]">
+                  {pick("활동 원두 기준", "By Beans")}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {displayLeaderboard.map((brewer, idx) => (
+                  <Link
+                    key={brewer.userId}
+                    href={`/users/${brewer.userId}`}
+                    className="group flex items-center justify-between gap-2 rounded-xl bg-background/70 px-2.5 py-2 transition hover:bg-surface-muted"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-extrabold ${
+                          idx === 0
+                            ? "bg-amber-400 text-amber-950"
+                            : idx === 1
+                              ? "bg-stone-300 text-stone-800"
+                              : idx === 2
+                                ? "bg-orange-300 text-orange-950"
+                                : "bg-surface text-[#7c6d63] border border-border-subtle"
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <UserAvatar
+                        src={brewer.avatarUrl}
+                        name={brewer.displayName}
+                        size="xs"
+                        tone="muted"
+                        chars={1}
+                      />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-bold text-espresso group-hover:text-caramel">
+                          {brewer.displayName}
+                        </div>
+                        <div className="truncate text-[10px] text-[#8a7c71]">
+                          {brewer.tier.emoji}{" "}
+                          {isEn ? brewer.tier.nameEn : brewer.tier.nameKo}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-[11px] font-extrabold tabular-nums text-caramel">
+                      {brewer.points.toLocaleString()}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
         </aside>
 
         {/* RIGHT MAIN CONTENT — Naver Cafe Board */}
@@ -939,15 +1272,79 @@ export function HomeCafeFeed({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleOpenNewPost}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-espresso px-3.5 py-2 text-xs font-bold text-amber-50"
-              >
-                <PenSquare className="h-3.5 w-3.5" />
-                {pick("글쓰기", "Write")}
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleOpenStandaloneCalculator}
+                  title={pick("추출 비율 계산기", "Brew Ratio Calculator")}
+                  className="inline-flex items-center gap-1 rounded-xl border border-caramel/35 bg-caramel/10 px-2.5 py-2 text-xs font-bold text-caramel"
+                >
+                  <Scale className="h-3.5 w-3.5" />
+                  <span>{pick("계산기", "Ratio")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenNewPost}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-espresso px-3.5 py-2 text-xs font-bold text-amber-50"
+                >
+                  <PenSquare className="h-3.5 w-3.5" />
+                  {pick("글쓰기", "Write")}
+                </button>
+              </div>
             </div>
+
+            <DailyCheckinCard initialSnapshot={economySnapshot} />
+
+            {/* Mobile Compact Top Brewers Strip */}
+            {displayLeaderboard.length > 0 && (
+              <div className="rounded-2xl border border-border-subtle bg-surface px-3.5 py-2.5 shadow-xs space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="inline-flex items-center gap-1 font-extrabold text-espresso">
+                    <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                    {pick("이달의 바리스타 TOP 5", "Top Brewers")}
+                  </span>
+                  <span className="text-[10px] text-[#8a7c71]">
+                    {pick("활동 원두 기준", "By Beans")}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+                  {displayLeaderboard.map((brewer, idx) => (
+                    <Link
+                      key={brewer.userId}
+                      href={`/users/${brewer.userId}`}
+                      className="flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-background px-2.5 py-1 text-[11px] transition hover:border-caramel/40"
+                    >
+                      <span
+                        className={`flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-extrabold ${
+                          idx === 0
+                            ? "bg-amber-400 text-amber-950"
+                            : idx === 1
+                              ? "bg-stone-300 text-stone-800"
+                              : idx === 2
+                                ? "bg-orange-300 text-orange-950"
+                                : "bg-surface text-[#7c6d63]"
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <UserAvatar
+                        src={brewer.avatarUrl}
+                        name={brewer.displayName}
+                        size="xs"
+                        tone="muted"
+                        chars={1}
+                      />
+                      <span className="max-w-[72px] truncate font-bold text-espresso">
+                        {brewer.displayName}
+                      </span>
+                      <span className="font-extrabold tabular-nums text-caramel">
+                        {brewer.points}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               {(
@@ -1217,6 +1614,16 @@ export function HomeCafeFeed({
                                 aria-label={pick("레시피 포함", "Includes recipe")}
                               />
                             )}
+                            {post.recipe?.accepted_comment_id && (
+                              <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                                {pick("해결됨", "Solved")}
+                              </span>
+                            )}
+                            {Number(post.recipe?.tip_beans) > 0 && (
+                              <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                                🫘 {post.recipe.tip_beans}
+                              </span>
+                            )}
                             {post.comment_count > 0 && (
                               <span className="shrink-0 text-xs font-extrabold text-caramel">
                                 [{post.comment_count}]
@@ -1288,7 +1695,7 @@ export function HomeCafeFeed({
             </div>
           ) : (
             /* ALBUM / CARD GRID VIEW */
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {visiblePosts.length === 0 ? (
                 <div className="col-span-full rounded-2xl border border-dashed border-border-subtle bg-surface p-10 text-center text-xs text-[#7c6d63]">
                   {pick("조건에 맞는 게시글이 없습니다.", "No matching posts found.")}
@@ -1309,12 +1716,24 @@ export function HomeCafeFeed({
                     >
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold ${boardMeta.badgeClass}`}
-                          >
-                            {isEn ? boardMeta.shortEn : boardMeta.shortKo}
-                          </span>
-                          <span className="text-[11px] text-[#8a7c71]">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold ${boardMeta.badgeClass}`}
+                            >
+                              {isEn ? boardMeta.shortEn : boardMeta.shortKo}
+                            </span>
+                            {post.recipe?.accepted_comment_id && (
+                              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                                {pick("해결됨", "Solved")}
+                              </span>
+                            )}
+                            {Number(post.recipe?.tip_beans) > 0 && (
+                              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                                🫘 {post.recipe.tip_beans}
+                              </span>
+                            )}
+                          </div>
+                          <span className="shrink-0 text-[11px] text-[#8a7c71]">
                             {formatBoardDate(post.created_at)}
                           </span>
                         </div>
@@ -1409,7 +1828,7 @@ export function HomeCafeFeed({
           aria-modal="true"
           aria-label={readingPost.title}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 sm:p-6 backdrop-blur-xs overflow-y-auto"
-          onClick={() => setReadingPostId(null)}
+          onClick={closePostReader}
         >
           <article
             className="relative my-auto w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-3xl border border-border-subtle bg-surface shadow-2xl"
@@ -1419,7 +1838,7 @@ export function HomeCafeFeed({
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border-subtle bg-surface/95 px-5 py-3.5 backdrop-blur-md">
               <button
                 type="button"
-                onClick={() => setReadingPostId(null)}
+                onClick={closePostReader}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6e6056] hover:text-espresso"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -1427,6 +1846,23 @@ export function HomeCafeFeed({
               </button>
 
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSharePost(readingPost)}
+                  className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-background px-3 py-1 text-[11px] font-semibold text-espresso hover:bg-surface-muted"
+                >
+                  {copiedPostId === readingPost.id ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-600" />
+                      {pick("복사됨", "Copied")}
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="h-3 w-3" />
+                      {pick("공유", "Share")}
+                    </>
+                  )}
+                </button>
                 {user && user.id === readingPost.user_id && (
                   <>
                     <button
@@ -1456,7 +1892,7 @@ export function HomeCafeFeed({
                 )}
                 <button
                   type="button"
-                  onClick={() => setReadingPostId(null)}
+                  onClick={closePostReader}
                   aria-label={pick("닫기", "Close")}
                   className="flex h-8 w-8 items-center justify-center rounded-full text-[#7c6d63] hover:bg-surface-muted hover:text-espresso"
                 >
@@ -1671,57 +2107,128 @@ export function HomeCafeFeed({
                 </div>
               )}
 
-              {/* Like & Save Bar */}
-              <div className="flex items-center justify-between border-y border-border-subtle py-3 text-xs">
-                <div className="flex items-center gap-3">
+              {/* Like, Bean Tip & Save Bar */}
+              <div className="space-y-2.5 border-y border-border-subtle py-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleLike(readingPost.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-semibold transition ${
+                        likedIds[readingPost.id]
+                          ? "border-red-200 bg-red-50 text-red-600"
+                          : "border-border-subtle bg-background text-espresso hover:bg-surface-muted"
+                      }`}
+                    >
+                      <Heart
+                        className={`h-3.5 w-3.5 ${
+                          likedIds[readingPost.id]
+                            ? "fill-red-500 text-red-500"
+                            : ""
+                        }`}
+                      />
+                      {pick("공감", "Like")} {readingPost.like_count}
+                    </button>
+
+                    {(!user || user.id !== readingPost.user_id) && (
+                      <button
+                        type="button"
+                        disabled={
+                          tippingPostId === readingPost.id ||
+                          Boolean(tippedPostIds[readingPost.id])
+                        }
+                        onClick={() => void handleTipPost(readingPost.id)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-semibold transition ${
+                          tippedPostIds[readingPost.id]
+                            ? "border-amber-400/50 bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                            : "border-amber-500/40 bg-amber-500/10 text-amber-900 hover:bg-amber-500/20 dark:text-amber-200"
+                        } disabled:opacity-70`}
+                      >
+                        <Coins className="h-3.5 w-3.5 text-amber-600" />
+                        {tippedPostIds[readingPost.id]
+                          ? pick("원두 응원 완료", "Tipped")
+                          : tippingPostId === readingPost.id
+                            ? pick("전달 중...", "Sending...")
+                            : pick(
+                                `원두 응원 (${BEAN_REWARD_RULES.postTipAmount})`,
+                                `Tip ${BEAN_REWARD_RULES.postTipAmount}B`
+                              )}
+                        {Number(readingPost.recipe?.tip_beans) > 0 && (
+                          <span className="ml-0.5 text-[10px] opacity-80">
+                            · 🫘 {readingPost.recipe.tip_beans}
+                          </span>
+                        )}
+                      </button>
+                    )}
+
+                    {user &&
+                      user.id === readingPost.user_id &&
+                      Number(readingPost.recipe?.tip_beans) > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-1.5 font-semibold text-amber-800 dark:text-amber-300">
+                          <Coins className="h-3.5 w-3.5" />
+                          {pick(
+                            `받은 응원 ${readingPost.recipe.tip_beans} 원두`,
+                            `Received ${readingPost.recipe.tip_beans} Beans`
+                          )}
+                        </span>
+                      )}
+
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#6e6056]">
+                      <MessageCircle className="h-3.5 w-3.5 text-caramel" />
+                      {pick("댓글", "Comments")} {readingPost.comment_count}
+                    </span>
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() => void handleToggleLike(readingPost.id)}
+                    onClick={() => void handleToggleSave(readingPost.id)}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-semibold transition ${
-                      likedIds[readingPost.id]
-                        ? "border-red-200 bg-red-50 text-red-600"
+                      savedIds[readingPost.id]
+                        ? "border-caramel/40 bg-caramel/10 text-caramel"
                         : "border-border-subtle bg-background text-espresso hover:bg-surface-muted"
                     }`}
                   >
-                    <Heart
+                    <Bookmark
                       className={`h-3.5 w-3.5 ${
-                        likedIds[readingPost.id] ? "fill-red-500 text-red-500" : ""
+                        savedIds[readingPost.id] ? "fill-caramel" : ""
                       }`}
                     />
-                    {pick("공감", "Like")} {readingPost.like_count}
+                    {savedIds[readingPost.id]
+                      ? pick("저장됨", "Saved")
+                      : pick("스크랩", "Save")}
                   </button>
-
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#6e6056]">
-                    <MessageCircle className="h-3.5 w-3.5 text-caramel" />
-                    {pick("댓글", "Comments")} {readingPost.comment_count}
-                  </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => void handleToggleSave(readingPost.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-semibold transition ${
-                    savedIds[readingPost.id]
-                      ? "border-caramel/40 bg-caramel/10 text-caramel"
-                      : "border-border-subtle bg-background text-espresso hover:bg-surface-muted"
-                  }`}
-                >
-                  <Bookmark
-                    className={`h-3.5 w-3.5 ${
-                      savedIds[readingPost.id] ? "fill-caramel" : ""
+                {readerFeedback && (
+                  <p
+                    className={`rounded-xl px-3 py-2 text-[11px] font-semibold ${
+                      readerFeedback.type === "ok"
+                        ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
+                        : "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-200"
                     }`}
-                  />
-                  {savedIds[readingPost.id]
-                    ? pick("저장됨", "Saved")
-                    : pick("스크랩", "Save")}
-                </button>
+                  >
+                    {readerFeedback.text}
+                  </p>
+                )}
               </div>
 
               {/* Comments Thread (Always visible right below the article like Naver Cafe!) */}
               <div className="space-y-3">
-                <h3 className="text-xs font-bold text-espresso">
-                  {pick("댓글", "Comments")} ({readingPost.comment_count})
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold text-espresso">
+                    {pick("댓글", "Comments")} ({readingPost.comment_count})
+                  </h3>
+                  {resolvePostCategory(readingPost) === "question" &&
+                    !readingPost.recipe?.accepted_comment_id &&
+                    user?.id === readingPost.user_id && (
+                      <span className="text-[11px] font-medium text-origin">
+                        {pick(
+                          `도움 된 답변을 채택하면 답변자에게 +${BEAN_REWARD_RULES.qaAccepted} 원두 지급!`,
+                          `Accept a helpful reply to award +${BEAN_REWARD_RULES.qaAccepted} Beans!`
+                        )}
+                      </span>
+                    )}
+                </div>
 
                 {loadingCommentsPostId === readingPost.id ? (
                   <p className="text-xs text-[#8a7c71]">
@@ -1736,33 +2243,80 @@ export function HomeCafeFeed({
                   </p>
                 ) : (
                   <div className="divide-y divide-border-subtle rounded-2xl border border-border-subtle bg-background/60">
-                    {(commentsByPost[readingPost.id] ?? []).map((c) => (
-                      <div
-                        key={c.id}
-                        className="flex items-start gap-2.5 px-4 py-3 text-xs"
-                      >
-                        <UserAvatar
-                          src={c.author_avatar_url}
-                          name={c.author_name}
-                          size="sm"
-                          tone="muted"
-                          chars={1}
-                        />
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-espresso">
-                              {c.author_name}
-                            </span>
-                            <span className="text-[10px] text-[#8a7c71]">
-                              {formatBoardDate(c.created_at)}
-                            </span>
+                    {(commentsByPost[readingPost.id] ?? []).map((c) => {
+                      const isAccepted =
+                        readingPost.recipe?.accepted_comment_id === c.id;
+                      const canAccept =
+                        resolvePostCategory(readingPost) === "question" &&
+                        !readingPost.recipe?.accepted_comment_id &&
+                        user?.id === readingPost.user_id &&
+                        c.user_id !== readingPost.user_id;
+
+                      return (
+                        <div
+                          key={c.id}
+                          className={`flex items-start gap-2.5 px-4 py-3 text-xs ${
+                            isAccepted
+                              ? "bg-emerald-500/8"
+                              : ""
+                          }`}
+                        >
+                          <UserAvatar
+                            src={c.author_avatar_url}
+                            name={c.author_name}
+                            size="sm"
+                            tone="muted"
+                            chars={1}
+                          />
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="font-bold text-espresso">
+                                  {c.author_name}
+                                </span>
+                                <span className="text-[10px] text-[#8a7c71]">
+                                  {formatBoardDate(c.created_at)}
+                                </span>
+                                {isAccepted && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                    <Award className="h-3 w-3" />
+                                    {pick(
+                                      `채택된 답변 (+${BEAN_REWARD_RULES.qaAccepted} 원두)`,
+                                      `Accepted (+${BEAN_REWARD_RULES.qaAccepted}B)`
+                                    )}
+                                  </span>
+                                )}
+                              </div>
+
+                              {canAccept && (
+                                <button
+                                  type="button"
+                                  disabled={acceptingCommentId === c.id}
+                                  onClick={() =>
+                                    void handleAcceptQaAnswer(
+                                      readingPost.id,
+                                      c.id
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 transition hover:bg-emerald-600 hover:text-white dark:text-emerald-300"
+                                >
+                                  <Award className="h-3 w-3" />
+                                  {acceptingCommentId === c.id
+                                    ? pick("채택 중...", "Saving...")
+                                    : pick(
+                                        `답변 채택 (+${BEAN_REWARD_RULES.qaAccepted} 원두)`,
+                                        `Accept (+${BEAN_REWARD_RULES.qaAccepted}B)`
+                                      )}
+                                </button>
+                              )}
+                            </div>
+                            <p className="whitespace-pre-line leading-relaxed text-[#4f433a]">
+                              {c.content}
+                            </p>
                           </div>
-                          <p className="whitespace-pre-line leading-relaxed text-[#4f433a]">
-                            {c.content}
-                          </p>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
 

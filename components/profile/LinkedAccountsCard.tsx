@@ -11,11 +11,14 @@ import {
   Unlink,
 } from "lucide-react";
 import type { UserIdentity } from "@supabase/supabase-js";
+import type { RegionSource } from "@/lib/geo/region";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 interface LinkedAccountsCardProps {
   userEmail?: string | null;
+  isDomesticUser?: boolean;
+  regionSource?: RegionSource;
 }
 
 function translateLinkError(raw: string, isEn: boolean): string {
@@ -42,8 +45,14 @@ function translateLinkError(raw: string, isEn: boolean): string {
   return raw;
 }
 
-export function LinkedAccountsCard({ userEmail }: LinkedAccountsCardProps) {
-  const { isEn, pick } = useLocale();
+export function LinkedAccountsCard({
+  userEmail,
+  isDomesticUser = true,
+  regionSource = "accept_language",
+}: LinkedAccountsCardProps) {
+  const { locale, isEn, pick } = useLocale();
+  const showKakaoOption =
+    regionSource === "geo_header" ? isDomesticUser : locale === "ko";
 
   const [identities, setIdentities] = useState<UserIdentity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -222,10 +231,15 @@ export function LinkedAccountsCard({ userEmail }: LinkedAccountsCardProps) {
           {pick("연결된 로그인 계정", "Connected Sign-In Accounts")}
         </h2>
         <p className="text-xs text-[#7c6d63]">
-          {pick(
-            "Google, 카카오, 이메일·비밀번호를 한 계정에 묶어 두면 어떤 방식으로 로그인해도 같은 원두 도감과 프로필을 유지할 수 있습니다.",
-            "Link Google, Kakao, and email/password to sign in with any method while keeping the same coffee passport."
-          )}
+          {showKakaoOption
+            ? pick(
+                "Google, 카카오, 이메일·비밀번호를 한 계정에 묶어 두면 어떤 방식으로 로그인해도 같은 원두 도감과 프로필을 유지할 수 있습니다.",
+                "Link Google, Kakao, and email/password to sign in with any method while keeping the same coffee passport."
+              )
+            : pick(
+                "Google과 이메일·비밀번호를 한 계정에 묶어 두면 어떤 방식으로 로그인해도 같은 원두 도감과 프로필을 유지할 수 있습니다.",
+                "Link Google and email/password to sign in with either method while keeping the same coffee passport."
+              )}
         </p>
       </div>
 
@@ -385,65 +399,67 @@ export function LinkedAccountsCard({ userEmail }: LinkedAccountsCardProps) {
             )}
           </div>
 
-          {/* 3. Kakao */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FEE500] text-xs font-extrabold text-[#191919]">
-                K
-              </span>
-              <div>
-                <div className="flex items-center gap-2 text-xs font-bold text-espresso">
-                  <span>{pick("카카오", "Kakao")}</span>
-                  {kakaoIdentity && (
-                    <span className="rounded-full bg-origin/15 px-2 py-0.5 text-[10px] font-bold text-origin">
-                      {pick("연결됨", "Connected")}
-                    </span>
-                  )}
-                </div>
-                <div className="text-[11px] text-[#7c6d63]">
-                  {kakaoIdentity
-                    ? String(
-                        kakaoIdentity.identity_data?.email ??
-                          kakaoIdentity.identity_data?.user_name ??
-                          pick("카카오 계정 연동 완료", "Kakao account linked")
-                      )
-                    : pick("연결되지 않음", "Not connected")}
+          {/* 3. Kakao (Domestic KR users, or overseas users who already linked Kakao) */}
+          {(showKakaoOption || Boolean(kakaoIdentity)) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FEE500] text-xs font-extrabold text-[#191919]">
+                  K
+                </span>
+                <div>
+                  <div className="flex items-center gap-2 text-xs font-bold text-espresso">
+                    <span>{pick("카카오", "Kakao")}</span>
+                    {kakaoIdentity && (
+                      <span className="rounded-full bg-origin/15 px-2 py-0.5 text-[10px] font-bold text-origin">
+                        {pick("연결됨", "Connected")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-[#7c6d63]">
+                    {kakaoIdentity
+                      ? String(
+                          kakaoIdentity.identity_data?.email ??
+                            kakaoIdentity.identity_data?.user_name ??
+                            pick("카카오 계정 연동 완료", "Kakao account linked")
+                        )
+                      : pick("연결되지 않음", "Not connected")}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {kakaoIdentity ? (
-              <button
-                type="button"
-                disabled={!canUnlink || busyProvider === "kakao"}
-                onClick={() => void handleUnlinkIdentity(kakaoIdentity)}
-                title={
-                  !canUnlink
-                    ? pick(
-                        "최소 1개의 로그인 수단이 필요합니다",
-                        "At least one login method is required"
-                      )
-                    : undefined
-                }
-                className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-xs font-semibold text-[#6e6056] hover:border-red-300 hover:text-red-600 disabled:opacity-45"
-              >
-                <Unlink className="h-3.5 w-3.5" />
-                {pick("연결 해제", "Unlink")}
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={busyProvider === "kakao"}
-                onClick={() => void handleLinkProvider("kakao")}
-                className="inline-flex items-center gap-1 rounded-full bg-[#FEE500] px-3.5 py-1.5 text-xs font-semibold text-[#191919] hover:brightness-95 disabled:opacity-60"
-              >
-                <Link2 className="h-3.5 w-3.5" />
-                {busyProvider === "kakao"
-                  ? pick("연결 중...", "Linking...")
-                  : pick("카카오 연결", "Link Kakao")}
-              </button>
-            )}
-          </div>
+              {kakaoIdentity ? (
+                <button
+                  type="button"
+                  disabled={!canUnlink || busyProvider === "kakao"}
+                  onClick={() => void handleUnlinkIdentity(kakaoIdentity)}
+                  title={
+                    !canUnlink
+                      ? pick(
+                          "최소 1개의 로그인 수단이 필요합니다",
+                          "At least one login method is required"
+                        )
+                      : undefined
+                  }
+                  className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-xs font-semibold text-[#6e6056] hover:border-red-300 hover:text-red-600 disabled:opacity-45"
+                >
+                  <Unlink className="h-3.5 w-3.5" />
+                  {pick("연결 해제", "Unlink")}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busyProvider === "kakao"}
+                  onClick={() => void handleLinkProvider("kakao")}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#FEE500] px-3.5 py-1.5 text-xs font-semibold text-[#191919] hover:brightness-95 disabled:opacity-60"
+                >
+                  <Link2 className="h-3.5 w-3.5" />
+                  {busyProvider === "kakao"
+                    ? pick("연결 중...", "Linking...")
+                    : pick("카카오 연결", "Link Kakao")}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
     </section>

@@ -1,18 +1,21 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { Suspense } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { LOCALE_COOKIE_NAME, type Locale } from "@/lib/i18n/translations";
+import { detectVisitorRegion, resolveInitialLocale } from "@/lib/geo/region";
+import { LOCALE_COOKIE_NAME } from "@/lib/i18n/translations";
 import { getAdminAccess } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { THEME_COOKIE_NAME, type ThemeMode } from "@/lib/theme/ThemeContext";
 
 async function MainLayoutInner({ children }: { children: React.ReactNode }) {
-  const [cookieStore, adminAccess] = await Promise.all([
+  const [cookieStore, headerStore, adminAccess] = await Promise.all([
     cookies(),
+    headers(),
     getAdminAccess(),
   ]);
+  const visitorRegion = detectVisitorRegion(headerStore);
   const rawLocale = cookieStore.get(LOCALE_COOKIE_NAME)?.value;
-  const initialLocale: Locale = rawLocale === "en" ? "en" : "ko";
+  const initialLocale = resolveInitialLocale(rawLocale, visitorRegion);
   const rawTheme = cookieStore.get(THEME_COOKIE_NAME)?.value;
   const initialTheme: ThemeMode = rawTheme === "dark" ? "dark" : "light";
   const isDemoMode = !isSupabaseConfigured();
@@ -23,9 +26,12 @@ async function MainLayoutInner({ children }: { children: React.ReactNode }) {
       initialLocale={initialLocale}
       initialTheme={initialTheme}
       initialIsSignedIn={adminAccess.isSignedIn}
+      isDomesticUser={visitorRegion.isDomestic}
+      regionSource={visitorRegion.source}
       isAdmin={adminAccess.isAdmin}
       profileDisplayName={adminAccess.displayName}
       profileAvatarUrl={adminAccess.avatarUrl}
+      equippedBadgeEmoji={adminAccess.equippedBadgeEmoji}
     >
       {children}
     </AppShell>

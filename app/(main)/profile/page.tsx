@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BookOpen, Coffee, Globe2, MapPin } from "lucide-react";
+import { BeanEconomyPanel } from "@/components/economy/BeanEconomyPanel";
+import { AccountDeletionCard } from "@/components/profile/AccountDeletionCard";
 import { CafeCollectionsPanel } from "@/components/profile/CafeCollectionsPanel";
 import { LinkedAccountsCard } from "@/components/profile/LinkedAccountsCard";
 import { ProfileEditor } from "@/components/profile/ProfileEditor";
 import { TasteAnalyticsCard } from "@/components/profile/TasteAnalyticsCard";
 import { CountryFlag } from "@/components/ui/CountryFlag";
-import { LOCALE_COOKIE_NAME, type Locale } from "@/lib/i18n/translations";
+import { getUserBeanEconomySnapshot } from "@/lib/economy/server";
+import { detectVisitorRegion, resolveInitialLocale } from "@/lib/geo/region";
+import { LOCALE_COOKIE_NAME } from "@/lib/i18n/translations";
 import {
   getBeanLogs,
   getBeanMapStats,
@@ -24,9 +28,12 @@ export const metadata: Metadata = {
 };
 
 async function ProfileContent() {
-  const cookieStore = await cookies();
-  const locale: Locale =
-    cookieStore.get(LOCALE_COOKIE_NAME)?.value === "en" ? "en" : "ko";
+  const [cookieStore, headerStore] = await Promise.all([cookies(), headers()]);
+  const visitorRegion = detectVisitorRegion(headerStore);
+  const locale = resolveInitialLocale(
+    cookieStore.get(LOCALE_COOKIE_NAME)?.value,
+    visitorRegion
+  );
   const isEn = locale === "en";
   const supabase = await createSupabaseServerClient();
   const authRes = supabase ? await supabase.auth.getUser() : null;
@@ -44,14 +51,21 @@ async function ProfileContent() {
 
   const targetUserId = user.id;
 
-  const [logsRes, personalMapRes, cafeCount, postsRes, userCollections] =
-    await Promise.all([
-      getBeanLogs(),
-      getBeanMapStats(targetUserId),
-      getCafeCount(),
-      getHomeCafePosts(),
-      getUserCafeCollections(),
-    ]);
+  const [
+    logsRes,
+    personalMapRes,
+    cafeCount,
+    postsRes,
+    userCollections,
+    economySnapshot,
+  ] = await Promise.all([
+    getBeanLogs(),
+    getBeanMapStats(targetUserId),
+    getCafeCount(),
+    getHomeCafePosts(),
+    getUserCafeCollections(),
+    getUserBeanEconomySnapshot(supabase, user),
+  ]);
 
   const myLogs = logsRes.data.filter((l) => l.user_id === targetUserId);
   const conqueredOrigins = personalMapRes.data.filter((s) => s.log_count > 0);
@@ -185,7 +199,7 @@ async function ProfileContent() {
   );
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 space-y-6">
+    <div className="w-full px-4 py-6 sm:px-6 lg:px-8 space-y-6">
       <ProfileEditor
         initialProfile={{
           display_name: displayName,
@@ -198,6 +212,10 @@ async function ProfileContent() {
         stampsSlot={stampsSlot}
       />
 
+      {economySnapshot && (
+        <BeanEconomyPanel initialSnapshot={economySnapshot} />
+      )}
+
       <TasteAnalyticsCard
         logs={myLogs}
         personalOrigins={personalMapRes.data}
@@ -206,7 +224,13 @@ async function ProfileContent() {
 
       <CafeCollectionsPanel initialCollections={userCollections} />
 
-      <LinkedAccountsCard userEmail={user.email ?? null} />
+      <LinkedAccountsCard
+        userEmail={user.email ?? null}
+        isDomesticUser={visitorRegion.isDomestic}
+        regionSource={visitorRegion.source}
+      />
+
+      <AccountDeletionCard />
     </div>
   );
 }
@@ -215,7 +239,7 @@ export default function ProfilePage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-5xl px-4 py-12 text-center text-sm text-[#7c6d63]">
+        <div className="w-full px-4 py-12 text-center text-sm text-[#7c6d63]">
           프로필을 불러오는 중...
         </div>
       }

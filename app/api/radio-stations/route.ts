@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   CURATED_RADIO_STATIONS,
+  RADIO_COUNTRIES,
+  RADIO_GENRES,
   type CityRadioStation,
+  type RadioContinentId,
+  type RadioGenreId,
 } from "@/lib/radio/stations";
 
 const RADIO_BROWSER_MIRRORS = [
@@ -25,8 +29,27 @@ interface RadioBrowserRawStation {
   homepage?: string;
 }
 
-const CAFE_TAG_REGEX =
-  /(jazz|lofi|lo-fi|chill|lounge|cafe|coffee|bossa|acoustic|ambient|easy|smooth|indie|classical|piano)/i;
+const VALID_GENRES = new Set<RadioGenreId>(RADIO_GENRES.map((g) => g.id));
+const VALID_CONTINENTS = new Set<RadioContinentId>([
+  "ALL",
+  "AS",
+  "EU",
+  "NA",
+  "SA",
+  "AF",
+  "OC",
+]);
+
+const GENRE_MATCH_REGEX: Record<RadioGenreId, RegExp> = {
+  all: /(jazz|lofi|lo-fi|chill|lounge|cafe|coffee|bossa|acoustic|ambient|easy|smooth|indie|classical|piano)/i,
+  jazz: /(jazz|swing|bebop|blues|smooth)/i,
+  lofi: /(lofi|lo-fi|chill|chillout|downtempo|beats|synthwave|study)/i,
+  lounge: /(lounge|cafe|coffee|ambient|easy|groove|soul|funk)/i,
+  acoustic: /(acoustic|folk|indie|singer|guitar|unplugged)/i,
+  classical: /(classical|classic|piano|orchestra|baroque|opera)/i,
+  bossa: /(bossa|latin|mpb|samba|brazil|tropical)/i,
+  pop: /(pop|kpop|k-pop|jpop|j-pop|hits|top 40|chart)/i,
+};
 
 const PLAYABLE_CODEC_REGEX = /^(mp3|aac|aac\+|ogg|opus|vorbis)?$/i;
 
@@ -43,7 +66,6 @@ function isPrivateOrLocalHost(hostname: string): boolean {
     return true;
   }
 
-  // Block IPv6 private/link-local/mapped addresses
   if (host.includes(":")) {
     if (
       host.startsWith("fc") ||
@@ -59,7 +81,6 @@ function isPrivateOrLocalHost(hostname: string): boolean {
     return false;
   }
 
-  // Block IPv4 loopback, private, link-local, CGNAT, and unspecified ranges
   const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (ipv4Match) {
     const [a, b] = [Number(ipv4Match[1]), Number(ipv4Match[2])];
@@ -108,18 +129,19 @@ function isDirectHttpsAudio(station: RadioBrowserRawStation): boolean {
 
 function normalizeStations(
   raw: RadioBrowserRawStation[],
-  countryCode: string
+  fallbackCountry: string,
+  genre: RadioGenreId
 ): CityRadioStation[] {
   const seenUrls = new Set<string>();
   const seenNames = new Set<string>();
 
   const valid = raw.filter(isDirectHttpsAudio);
+  const genreRegex = GENRE_MATCH_REGEX[genre];
 
-  // Prioritize cafe / jazz / chill / lounge stations while keeping local variety
   valid.sort((a, b) => {
-    const aCafe = CAFE_TAG_REGEX.test(`${a.name ?? ""} ${a.tags ?? ""}`) ? 1 : 0;
-    const bCafe = CAFE_TAG_REGEX.test(`${b.name ?? ""} ${b.tags ?? ""}`) ? 1 : 0;
-    if (aCafe !== bCafe) return bCafe - aCafe;
+    const aMatch = genreRegex.test(`${a.name ?? ""} ${a.tags ?? ""}`) ? 1 : 0;
+    const bMatch = genreRegex.test(`${b.name ?? ""} ${b.tags ?? ""}`) ? 1 : 0;
+    if (aMatch !== bMatch) return bMatch - aMatch;
     return (b.bitrate ?? 0) - (a.bitrate ?? 0);
   });
 
@@ -143,9 +165,12 @@ function normalizeStations(
       .slice(0, 3);
 
     out.push({
-      id: s.stationuuid || `rb-${countryCode}-${out.length}`,
+      id: s.stationuuid || `rb-${fallbackCountry}-${out.length}`,
       name: cleanName.slice(0, 56),
-      countryCode: (s.countrycode || countryCode).toUpperCase(),
+      countryCode: (
+        s.countrycode ||
+        (fallbackCountry !== "ALL" ? fallbackCountry : "US")
+      ).toUpperCase(),
       tags: parsedTags,
       bitrate: Number(s.bitrate ?? 128) || 128,
       streamUrl,
@@ -161,7 +186,7 @@ function normalizeStations(
 /**
  * Live-probe an audio stream with GET and immediately cancel the body once
  * HTTP headers arrive, ensuring the stream actually responds with playable
- * HTTPS audio rather than a stale/broken/400/HTML endpoint.
+ * HTTPS audio and doesn't block browser Referer headers.
  */
 async function probePlayableAudioStream(
   station: CityRadioStation
@@ -174,7 +199,6 @@ async function probePlayableAudioStream(
   try {
     let currentUrl = station.streamUrl;
 
-    // Follow up to 3 redirects manually so every redirect target is validated against SSRF
     for (let hop = 0; hop <= 3; hop++) {
       if (!isSafePublicHttpsUrl(currentUrl)) return null;
 
@@ -201,15 +225,12 @@ async function probePlayableAudioStream(
       }
 
       const contentType = (res.headers.get("content-type") || "").toLowerCase();
-
-      // Immediately close the live audio stream body so we don't download bytes
       void res.body?.cancel().catch(() => {});
 
       if (!res.ok) return null;
       if (!isSafePublicHttpsUrl(currentUrl)) return null;
       if (/\.(m3u8|m3u|pls)(\?|$)/i.test(currentUrl)) return null;
 
-      // Reject HTML/JSON/playlist responses masquerading as audio URLs
       const isRejectedType =
         contentType.includes("text/html") ||
         contentType.includes("text/plain") ||
@@ -239,39 +260,102 @@ async function probePlayableAudioStream(
   }
 }
 
-async function fetchFromRadioBrowser(
-  countryCode: string
-): Promise<CityRadioStation[] | null> {
-  const queries = [
-    `/json/stations/search?countrycode=${encodeURIComponent(countryCode)}&tag=jazz&hidebroken=true&order=clickcount&reverse=true&limit=25`,
-    `/json/stations/search?countrycode=${encodeURIComponent(countryCode)}&hidebroken=true&order=clickcount&reverse=true&limit=60`,
+function buildSearchPaths(
+  continent: RadioContinentId,
+  countryCode: string,
+  genre: RadioGenreId
+): string[] {
+  const genreMeta =
+    RADIO_GENRES.find((g) => g.id === genre) ?? RADIO_GENRES[0];
+  const primaryTag = genreMeta.searchTags[0] ?? "jazz";
+  const secondaryTag = genreMeta.searchTags[1];
+
+  // Case 1: Specific country selected
+  if (countryCode !== "ALL") {
+    const paths: string[] = [];
+    if (genre !== "all") {
+      paths.push(
+        `/json/stations/search?countrycode=${encodeURIComponent(countryCode)}&tag=${encodeURIComponent(primaryTag)}&hidebroken=true&order=clickcount&reverse=true&limit=25`
+      );
+      if (secondaryTag) {
+        paths.push(
+          `/json/stations/search?countrycode=${encodeURIComponent(countryCode)}&tag=${encodeURIComponent(secondaryTag)}&hidebroken=true&order=clickcount&reverse=true&limit=20`
+        );
+      }
+    } else {
+      paths.push(
+        `/json/stations/search?countrycode=${encodeURIComponent(countryCode)}&tag=jazz&hidebroken=true&order=clickcount&reverse=true&limit=20`
+      );
+    }
+    // Broad fallback for that country so smaller coffee-origin countries still return live streams
+    paths.push(
+      `/json/stations/search?countrycode=${encodeURIComponent(countryCode)}&hidebroken=true&order=clickcount&reverse=true&limit=45`
+    );
+    return paths;
+  }
+
+  // Case 2: Whole continent selected (query representative countries in that continent)
+  if (continent !== "ALL") {
+    const continentCountries = RADIO_COUNTRIES.filter(
+      (c) => c.continent === continent
+    )
+      .slice(0, 4)
+      .map((c) => c.code);
+
+    return continentCountries.map((code) =>
+      genre !== "all"
+        ? `/json/stations/search?countrycode=${encodeURIComponent(code)}&tag=${encodeURIComponent(primaryTag)}&hidebroken=true&order=clickcount&reverse=true&limit=14`
+        : `/json/stations/search?countrycode=${encodeURIComponent(code)}&tag=jazz&hidebroken=true&order=clickcount&reverse=true&limit=14`
+    );
+  }
+
+  // Case 3: All continents + All countries -> Worldwide search by genre
+  const paths = [
+    `/json/stations/search?tag=${encodeURIComponent(primaryTag)}&hidebroken=true&order=clickcount&reverse=true&limit=35`,
   ];
+  if (secondaryTag) {
+    paths.push(
+      `/json/stations/search?tag=${encodeURIComponent(secondaryTag)}&hidebroken=true&order=clickcount&reverse=true&limit=25`
+    );
+  }
+  return paths;
+}
+
+async function fetchFromRadioBrowser(
+  continent: RadioContinentId,
+  countryCode: string,
+  genre: RadioGenreId
+): Promise<CityRadioStation[] | null> {
+  const paths = buildSearchPaths(continent, countryCode, genre);
 
   for (const mirror of RADIO_BROWSER_MIRRORS) {
     try {
-      const combined: RadioBrowserRawStation[] = [];
+      const responses = await Promise.all(
+        paths.map(async (q) => {
+          try {
+            const res = await fetch(`${mirror}${q}`, {
+              headers: {
+                "User-Agent": "BrewAtlasCoffeeCommunity/1.0",
+                Accept: "application/json",
+              },
+              signal: AbortSignal.timeout(4000),
+              cache: "no-store",
+            });
+            if (!res.ok) return [];
+            const json = (await res.json()) as unknown;
+            return Array.isArray(json)
+              ? (json as RadioBrowserRawStation[])
+              : [];
+          } catch {
+            return [];
+          }
+        })
+      );
 
-      for (const q of queries) {
-        const res = await fetch(`${mirror}${q}`, {
-          headers: {
-            "User-Agent": "BrewAtlasCoffeeCommunity/1.0",
-            Accept: "application/json",
-          },
-          signal: AbortSignal.timeout(4000),
-          cache: "no-store",
-        });
-
-        if (!res.ok) continue;
-        const json = (await res.json()) as unknown;
-        if (Array.isArray(json)) {
-          combined.push(...(json as RadioBrowserRawStation[]));
-        }
-      }
-
-      const candidates = normalizeStations(combined, countryCode);
+      const combined = responses.flat();
+      const candidates = normalizeStations(combined, countryCode, genre);
       if (candidates.length === 0) continue;
 
-      // Probe candidates in parallel so only live, working HTTPS streams reach the client
       const probed = await Promise.all(
         candidates.slice(0, 14).map((station) => probePlayableAudioStream(station))
       );
@@ -293,18 +377,40 @@ async function fetchFromRadioBrowser(
 
 export async function GET(request: NextRequest) {
   const rawCountry = (
-    request.nextUrl.searchParams.get("country") || "KR"
+    request.nextUrl.searchParams.get("country") || "ALL"
   )
     .trim()
     .toUpperCase();
+  const countryCode = /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : "ALL";
 
-  const countryCode = /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : "KR";
-  const liveStations = await fetchFromRadioBrowser(countryCode);
+  const rawContinent = (
+    request.nextUrl.searchParams.get("continent") || "ALL"
+  )
+    .trim()
+    .toUpperCase() as RadioContinentId;
+  const continent: RadioContinentId = VALID_CONTINENTS.has(rawContinent)
+    ? rawContinent
+    : "ALL";
+
+  const rawGenre = (
+    request.nextUrl.searchParams.get("genre") || "all"
+  )
+    .trim()
+    .toLowerCase() as RadioGenreId;
+  const genre: RadioGenreId = VALID_GENRES.has(rawGenre) ? rawGenre : "all";
+
+  const liveStations = await fetchFromRadioBrowser(
+    continent,
+    countryCode,
+    genre
+  );
 
   if (liveStations && liveStations.length > 0) {
     return NextResponse.json(
       {
+        continent,
         country: countryCode,
+        genre,
         source: "radio-browser",
         stations: liveStations,
       },
@@ -316,22 +422,29 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Graceful fallback to verified curated global cafe streams
-  const fallbackStations: CityRadioStation[] = CURATED_RADIO_STATIONS.slice(
-    0,
-    4
-  ).map((s) => ({
-    id: `fallback-${countryCode}-${s.id}`,
-    name: s.name,
-    countryCode,
-    tags: [s.tagEn],
-    bitrate: 128,
-    streamUrl: s.streamUrl,
-  }));
+  const matchingCurated =
+    genre === "all"
+      ? CURATED_RADIO_STATIONS
+      : CURATED_RADIO_STATIONS.filter((s) => s.genre === genre);
+  const fallbackPool =
+    matchingCurated.length > 0 ? matchingCurated : CURATED_RADIO_STATIONS;
+
+  const fallbackStations: CityRadioStation[] = fallbackPool
+    .slice(0, 4)
+    .map((s) => ({
+      id: `fallback-${continent}-${countryCode}-${genre}-${s.id}`,
+      name: s.name,
+      countryCode: countryCode !== "ALL" ? countryCode : "FR",
+      tags: [s.tagEn],
+      bitrate: 128,
+      streamUrl: s.streamUrl,
+    }));
 
   return NextResponse.json(
     {
+      continent,
       country: countryCode,
+      genre,
       source: "fallback",
       stations: fallbackStations,
     },

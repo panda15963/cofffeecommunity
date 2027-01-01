@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { io } from "next/cache";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BeanLogWorkbench } from "@/components/beans/BeanLogWorkbench";
 import { getBeanLogs, getCoffeeOrigins } from "@/lib/domain/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "원두 기록",
@@ -20,10 +22,26 @@ interface BeansPageProps {
 
 async function BeansContent({ searchParams }: BeansPageProps) {
   await io();
-  const [logsRes, originsRes, params] = await Promise.all([
+  const [supabase, params] = await Promise.all([
+    createSupabaseServerClient(),
+    searchParams,
+  ]);
+  const authRes = supabase ? await supabase.auth.getUser() : null;
+  const user = authRes?.data.user ?? null;
+
+  if (!supabase || !user) {
+    const qs = new URLSearchParams();
+    if (params.originId) qs.set("originId", params.originId);
+    if (params.country) qs.set("country", params.country);
+    if (params.farm) qs.set("farm", params.farm);
+    if (params.variety) qs.set("variety", params.variety);
+    const target = qs.toString() ? `/beans?${qs.toString()}` : "/beans";
+    redirect(`/login?next=${encodeURIComponent(target)}`);
+  }
+
+  const [logsRes, originsRes] = await Promise.all([
     getBeanLogs(),
     getCoffeeOrigins(),
-    searchParams,
   ]);
 
   const todayIso = new Date().toISOString().slice(0, 10);

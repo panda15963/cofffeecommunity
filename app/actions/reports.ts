@@ -18,13 +18,30 @@ export type ReportTargetType =
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const REPORT_TABLE_MAP: Record<ReportTargetType, string> = {
+  post: "homecafe_posts",
+  comment: "post_comments",
+  bean_log: "bean_logs",
+  cafe_review: "cafe_reviews",
+  cafe: "cafes",
+};
+
+const VALID_REPORT_STATUSES = new Set<"resolved" | "dismissed">([
+  "resolved",
+  "dismissed",
+]);
+
 export async function submitReportAction(input: {
   target_type: ReportTargetType;
   target_id: string;
   reason: string;
   details?: string;
 }): Promise<ActionResult<null>> {
-  const reason = input.reason.trim();
+  if (!(input.target_type in REPORT_TABLE_MAP)) {
+    return { ok: false, error: "올바르지 않은 신고 대상입니다." };
+  }
+
+  const reason = input.reason.trim().slice(0, 120);
   if (!reason) {
     return { ok: false, error: "신고 사유를 선택해 주세요." };
   }
@@ -74,6 +91,12 @@ export async function adminUpdateReportStatusAction(
   reportId: string,
   status: "resolved" | "dismissed"
 ): Promise<ActionResult<null>> {
+  if (!UUID_REGEX.test(reportId)) {
+    return { ok: false, error: "잘못된 신고 ID입니다." };
+  }
+  if (!VALID_REPORT_STATUSES.has(status)) {
+    return { ok: false, error: "잘못된 신고 처리 상태입니다." };
+  }
   const access = await getAdminAccess();
   if (!access.isAdmin) {
     return { ok: false, error: "관리자 권한이 필요합니다." };
@@ -98,6 +121,13 @@ export async function adminDeleteReportedContentAction(
   targetType: ReportTargetType,
   targetId: string
 ): Promise<ActionResult<null>> {
+  if (!UUID_REGEX.test(reportId) || !UUID_REGEX.test(targetId)) {
+    return { ok: false, error: "잘못된 대상 ID입니다." };
+  }
+  const targetTable = REPORT_TABLE_MAP[targetType];
+  if (!targetTable) {
+    return { ok: false, error: "잘못된 신고 대상 유형입니다." };
+  }
   const access = await getAdminAccess();
   if (!access.isAdmin) {
     return { ok: false, error: "관리자 권한이 필요합니다." };
@@ -106,16 +136,8 @@ export async function adminDeleteReportedContentAction(
     createSupabaseServiceClient() ?? (await createSupabaseServerClient());
   if (!client) return { ok: false, error: "Supabase 연결을 확인해 주세요." };
 
-  const tableMap: Record<ReportTargetType, string> = {
-    post: "homecafe_posts",
-    comment: "post_comments",
-    bean_log: "bean_logs",
-    cafe_review: "cafe_reviews",
-    cafe: "cafes",
-  };
-
   const { error: delErr } = await client
-    .from(tableMap[targetType])
+    .from(targetTable)
     .delete()
     .eq("id", targetId);
   if (delErr) return { ok: false, error: delErr.message };

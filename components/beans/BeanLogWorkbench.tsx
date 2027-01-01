@@ -9,6 +9,7 @@ import {
   Package,
   Pencil,
   Plus,
+  Scale,
   Search,
   Sparkles,
   Star,
@@ -22,6 +23,8 @@ import {
   updateBeanLogAction,
 } from "@/app/actions/beans";
 import { useLoginModal } from "@/components/auth/LoginModalContext";
+import { TasteMatcherQuiz } from "@/components/beans/TasteMatcherQuiz";
+import { BrewTimerModal } from "@/components/homecafe/BrewTimerModal";
 import { CountryFlag } from "@/components/ui/CountryFlag";
 import { ImageUploader } from "@/components/ui/ImageUploader";
 import { ReportButton } from "@/components/ui/ReportButton";
@@ -105,6 +108,7 @@ export function BeanLogWorkbench({
   );
 
   const [showForm, setShowForm] = useState(hasPrefill);
+  const [showCalculator, setShowCalculator] = useState(false);
   const [editingLogId, setEditingLogId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -397,7 +401,7 @@ export function BeanLogWorkbench({
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
+    <div className="w-full px-4 py-6 sm:px-6 lg:px-8 space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -412,7 +416,15 @@ export function BeanLogWorkbench({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowCalculator(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-caramel/35 bg-caramel/10 px-4 py-2 text-xs font-semibold text-caramel transition hover:bg-caramel/20"
+          >
+            <Scale className="h-4 w-4" />
+            {pick("추출 비율 계산기", "Ratio Calculator")}
+          </button>
           <Link
             href="/bean-map"
             className="inline-flex items-center gap-1.5 rounded-full border border-origin/30 bg-origin/10 px-4 py-2 text-xs font-semibold text-origin transition hover:bg-origin/20"
@@ -441,6 +453,30 @@ export function BeanLogWorkbench({
           </button>
         </div>
       </div>
+
+      {/* Interactive 3-Step Taste Matcher Quiz */}
+      <TasteMatcherQuiz
+        origins={origins.map((o) => ({
+          id: o.id,
+          country_code: o.country_code,
+          country_name: o.country_name,
+          country_name_ko: o.country_name_ko,
+          region_name: o.region_name,
+          region_name_ko: o.region_name_ko,
+          notes: o.characteristic_notes,
+        }))}
+        compact
+        onSelectOriginForLog={(selectedOriginId, _countryCode, farmName, matchedVariety) => {
+          resetForm();
+          setOriginId(selectedOriginId);
+          if (farmName) setBeanName(farmName);
+          if (matchedVariety) setVariety(matchedVariety);
+          setShowForm(true);
+          document
+            .getElementById("new-log")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />
 
       {saveNotice && (
         <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-900">
@@ -1051,6 +1087,16 @@ export function BeanLogWorkbench({
           );
         })}
       </div>
+
+      {showCalculator && (
+        <BrewTimerModal
+          open={true}
+          title={pick("나만의 추출 비율 계산기", "Personal Brew Ratio Calculator")}
+          brewMethod="pour_over"
+          recipe={{ dose_g: 15, water_ml: 240, water_temp_c: 92, total_time_sec: 150 }}
+          onClose={() => setShowCalculator(false)}
+        />
+      )}
     </div>
   );
 }
