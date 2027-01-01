@@ -15,8 +15,10 @@ const eslintConfig = defineConfig([
     // Copied third-party MapLibre GL worker & PWA service worker:
     "public/maplibre-gl-worker.mjs",
     "public/sw.js",
-    // Separate Expo React Native mobile app workspace:
+    // Separate mobile app workspaces:
     "mobile/**",
+    "android/**",
+    "capacitor-web/**",
   ]),
 ]);
 

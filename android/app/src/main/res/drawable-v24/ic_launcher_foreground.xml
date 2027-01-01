@@ -1,0 +1,32 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Warm golden badge circle -->
+    <path
+        android:fillColor="#B85D19"
+        android:pathData="M54,22 A32,32 0 1,1 53.99,22 Z" />
+    <!-- Steam lines -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FDE68A"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M44,34 C44,31 46,30 46,27 M54,33 C54,30 56,29 56,26 M64,34 C64,31 66,30 66,27" />
+    <!-- Coffee cup body -->
+    <path
+        android:fillColor="#FEF3C7"
+        android:pathData="M36,44 L68,44 L68,59 C68,67.8 60.8,74 52,74 C43.2,74 36,67.8 36,59 Z" />
+    <!-- Cup handle -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FEF3C7"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:pathData="M68,48 L72,48 C75.5,48 78,50.8 78,54.5 C78,58.2 75.5,61 72,61 L68,61" />
+    <!-- Saucer -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M33,77 L73,77 C74.5,77 75.5,78 75.5,79.5 C75.5,81 74.5,82 73,82 L33,82 C31.5,82 30.5,81 30.5,79.5 C30.5,78 31.5,77 33,77 Z" />
+</vector>

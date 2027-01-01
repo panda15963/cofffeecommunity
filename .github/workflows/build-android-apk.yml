@@ -1,0 +1,100 @@
+name: Build & Publish Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "capacitor.config.ts"
+      - "capacitor-web/**"
+      - ".github/workflows/build-android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null || true
+
+      - name: Install Node dependencies & sync Capacitor Android
+        run: |
+          npm ci
+          npx cap sync android
+
+      - name: Prepare Release Keystore
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          KEYSTORE_FILE="$RUNNER_TEMP/brewatlas-release.jks"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+            echo "keystore_path=$KEYSTORE_FILE" >> "$GITHUB_OUTPUT"
+            echo "keystore_pass=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_OUTPUT"
+            echo "key_alias=$ANDROID_KEY_ALIAS" >> "$GITHUB_OUTPUT"
+            echo "key_pass=$ANDROID_KEY_PASSWORD" >> "$GITHUB_OUTPUT"
+          else
+            # Fallback release keystore for direct APK sideloading when repo secrets are not set
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_FILE" \
+              -storepass "brewatlas-release-store" \
+              -alias "brewatlas" \
+              -keypass "brewatlas-release-store" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=BrewAtlas, OU=Community, O=BrewAtlas, L=Seoul, C=KR"
+            echo "keystore_path=$KEYSTORE_FILE" >> "$GITHUB_OUTPUT"
+            echo "keystore_pass=brewatlas-release-store" >> "$GITHUB_OUTPUT"
+            echo "key_alias=brewatlas" >> "$GITHUB_OUTPUT"
+            echo "key_pass=brewatlas-release-store" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Signed Release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.keystore_path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ steps.keystore.outputs.keystore_pass }}
+          ANDROID_KEY_ALIAS: ${{ steps.keystore.outputs.key_alias }}
+          ANDROID_KEY_PASSWORD: ${{ steps.keystore.outputs.key_pass }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../BrewAtlas.apk
+
+      - name: Publish BrewAtlas.apk to GitHub Release (android-latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: BrewAtlas Android App (Latest APK)
+          body: |
+            BrewAtlas Android 설치 파일(`BrewAtlas.apk`) 최신 빌드입니다.
+
+            - 다운로드 후 파일을 실행하여 설치하세요.
+            - 처음 설치 시 안드로이드 설정에서 **"출처를 알 수 없는 앱 허용"** 1회 허용이 필요합니다.
+          files: BrewAtlas.apk
+          make_latest: true

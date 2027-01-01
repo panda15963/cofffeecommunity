@@ -16,6 +16,10 @@ declare global {
 }
 
 const PWA_LAUNCH_SESSION_KEY = "brewatlas_launched_pwa";
+const DEFAULT_ANDROID_APK_URL =
+  "https://github.com/panda15963/cofffeecommunity/releases/download/android-latest/BrewAtlas.apk";
+const ANDROID_APK_URL =
+  process.env.NEXT_PUBLIC_ANDROID_APK_URL?.trim() || DEFAULT_ANDROID_APK_URL;
 
 function detectAndroidDevice(): boolean {
   if (typeof window === "undefined") return false;
@@ -91,8 +95,11 @@ function detectInstalledApp(): boolean {
     return true;
   }
 
-  // 3. Native Android TWA / WebView wrapper
-  if (document.referrer.startsWith("android-app://com.brewatlas")) {
+  // 3. Native Android APK (Capacitor / TWA / WebView wrapper)
+  if (
+    /BrewAtlasAndroidApp/i.test(window.navigator.userAgent) ||
+    document.referrer.startsWith("android-app://com.brewatlas")
+  ) {
     return true;
   }
   const win = window as Window & {
@@ -223,6 +230,10 @@ export function InstallAppButton() {
   }
 
   async function handleClick() {
+    if (isAndroid) {
+      setShowGuide(true);
+      return;
+    }
     const triggered = await triggerNativeInstall();
     if (!triggered) {
       setShowGuide(true);
@@ -288,7 +299,71 @@ export function InstallAppButton() {
               </div>
             </div>
 
-            {deferredPrompt ? (
+            {isAndroid ? (
+              <div className="space-y-3">
+                <p className="rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+                  {pick(
+                    "안드로이드 전용 설치 파일(BrewAtlas.apk)을 바로 내려받아 실제 어플처럼 설치할 수 있습니다.",
+                    "Download the Android installer (BrewAtlas.apk) directly to install like a real native app."
+                  )}
+                </p>
+
+                <a
+                  href={ANDROID_APK_URL}
+                  download="BrewAtlas.apk"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-caramel py-3 text-xs font-bold text-white shadow-xs transition hover:bg-[#9c4c13]"
+                >
+                  <Download className="h-4 w-4" />
+                  {pick(
+                    "Android 앱(.apk) 바로 다운로드",
+                    "Download Android App (.apk)"
+                  )}
+                </a>
+
+                <ol className="space-y-1.5 rounded-2xl bg-background p-3.5 text-[11px] text-[#5f5248] list-decimal list-inside">
+                  <li>
+                    {pick(
+                      "위 버튼을 눌러 BrewAtlas.apk 파일을 다운로드하고 열어주세요.",
+                      "Tap the button above to download and open BrewAtlas.apk."
+                    )}
+                  </li>
+                  <li>
+                    {pick(
+                      "처음 설치 시 '출처를 알 수 없는 앱 허용' 안내가 뜨면 1회 허용 후 '설치'를 누르세요.",
+                      "If prompted on first install, allow 'Install unknown apps' once and tap Install."
+                    )}
+                  </li>
+                </ol>
+
+                {deferredPrompt ? (
+                  <button
+                    type="button"
+                    onClick={() => void triggerNativeInstall()}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-background py-2 text-[11px] font-semibold text-espresso hover:bg-surface-muted"
+                  >
+                    <Smartphone className="h-3.5 w-3.5 text-caramel" />
+                    {pick(
+                      "또는 브라우저 웹앱으로 바로 설치",
+                      "Or install as Browser Web App"
+                    )}
+                  </button>
+                ) : (
+                  isAndroidInApp && (
+                    <button
+                      type="button"
+                      onClick={openInAndroidChrome}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-background py-2 text-[11px] font-semibold text-[#6e6056] hover:bg-surface-muted hover:text-espresso"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      {pick(
+                        "다운로드가 안 열리면 Chrome에서 열기",
+                        "Open in Chrome if download is blocked"
+                      )}
+                    </button>
+                  )
+                )}
+              </div>
+            ) : deferredPrompt ? (
               <div className="space-y-3">
                 <p className="rounded-2xl bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">
                   {pick(
@@ -328,60 +403,6 @@ export function InstallAppButton() {
                   )}
                 </li>
               </ol>
-            ) : isAndroidInApp ? (
-              <div className="space-y-3">
-                <p className="rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
-                  {pick(
-                    "현재 앱 내 브라우저(카카오톡·인앱 탭)에서는 안드로이드 보안 정책상 앱 직접 설치가 차단됩니다. 아래 버튼으로 Chrome에서 열면 바로 설치할 수 있어요.",
-                    "Android blocks direct PWA install inside in-app browsers. Open in Chrome below to install immediately."
-                  )}
-                </p>
-                <button
-                  type="button"
-                  onClick={openInAndroidChrome}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-caramel py-2.5 text-xs font-bold text-white transition hover:bg-[#9c4c13]"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  {pick("Chrome에서 열어서 설치하기", "Open in Chrome to Install")}
-                </button>
-                <ol className="space-y-1.5 rounded-2xl bg-background p-3.5 text-[11px] text-[#5f5248] list-decimal list-inside">
-                  <li>
-                    {pick(
-                      "또는 우측 상단 ⋮ 메뉴에서 'Chrome으로 열기'를 누르세요.",
-                      "Or tap the top-right ⋮ menu and select 'Open in Chrome'."
-                    )}
-                  </li>
-                  <li>
-                    {pick(
-                      "Chrome이 열리면 상단 설치(↓) 버튼 또는 ⋮ → '앱 설치'를 누르세요.",
-                      "Then tap the install (↓) button or ⋮ → 'Install app' in Chrome."
-                    )}
-                  </li>
-                </ol>
-              </div>
-            ) : isAndroid ? (
-              <div className="space-y-3">
-                <p className="rounded-2xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
-                  {pick(
-                    "이미 설치되어 있거나 브라우저 자동 설치 팝업이 대기 중입니다. 아래 순서대로 2초 만에 바로 설치할 수 있어요.",
-                    "Automatic prompt is unavailable (already installed or dismissed). Follow these 2 quick steps:"
-                  )}
-                </p>
-                <ol className="space-y-2 rounded-2xl bg-background p-4 text-xs text-espresso list-decimal list-inside">
-                  <li>
-                    {pick(
-                      "브라우저 우측 상단의 ⋮ (더보기) 메뉴를 누르세요.",
-                      "Tap the ⋮ menu in the top-right corner of Chrome."
-                    )}
-                  </li>
-                  <li>
-                    {pick(
-                      "'앱 설치' 또는 '홈 화면에 추가' → '설치'를 누르면 완료!",
-                      "Tap 'Install app' or 'Add to Home screen' → 'Install'."
-                    )}
-                  </li>
-                </ol>
-              </div>
             ) : (
               <ol className="space-y-2 rounded-2xl bg-background p-4 text-xs text-espresso list-decimal list-inside">
                 <li>
