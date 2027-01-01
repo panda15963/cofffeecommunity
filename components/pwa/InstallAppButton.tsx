@@ -14,7 +14,6 @@ function detectInstalledApp(): boolean {
 
   const displayModes = [
     "(display-mode: standalone)",
-    "(display-mode: fullscreen)",
     "(display-mode: window-controls-overlay)",
   ];
   if (displayModes.some((query) => window.matchMedia(query).matches)) {

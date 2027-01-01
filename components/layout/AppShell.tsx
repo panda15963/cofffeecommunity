@@ -92,12 +92,12 @@ function AppShellInner({
       {/* Top Navigation */}
       <header className="sticky top-0 z-40 border-b border-border-subtle bg-background/90 backdrop-blur-md">
         <div className="flex h-16 w-full items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center gap-2 group shrink-0">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-espresso text-amber-50 shadow-sm transition-transform group-hover:scale-105">
-              <Coffee className="h-5 w-5" />
+          <Link href="/" className="flex items-center gap-1.5 sm:gap-2 group shrink-0">
+            <span className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-espresso text-amber-50 shadow-sm transition-transform group-hover:scale-105">
+              <Coffee className="h-4 w-4 sm:h-5 sm:w-5" />
             </span>
             <div className="flex flex-col leading-tight">
-              <span className="whitespace-nowrap text-base font-bold tracking-tight text-espresso">
+              <span className="whitespace-nowrap text-sm sm:text-base font-bold tracking-tight text-espresso">
                 BrewAtlas
               </span>
               <span className="hidden 2xl:block whitespace-nowrap text-[11px] font-medium text-[#7c6d63]">
@@ -131,7 +131,7 @@ function AppShellInner({
           </nav>
 
           {/* Right Actions: Install + Theme + KR/EN Switcher + Auth */}
-          <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+          <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-1.5">
             <InstallAppButton />
 
             {/* Light / Dark Mode Switcher */}
