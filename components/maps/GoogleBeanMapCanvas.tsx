@@ -11,7 +11,6 @@ import {
 } from "@vis.gl/react-google-maps";
 import { MarkerClusterer } from "@googlemaps/markerclusterer";
 import {
-  Layers,
   Loader2,
   Radar,
   Search,
@@ -20,9 +19,8 @@ import {
 } from "lucide-react";
 import type { CoffeeFarm } from "@/lib/domain/global-coffee-farms";
 import { useLocale } from "@/lib/i18n/LocaleContext";
+import { sanitizeHttpUrl } from "@/lib/security/url";
 import type { BeanMapOriginStat } from "@/lib/domain/types";
-
-export type GoogleMapMode = "terrain" | "hybrid" | "roadmap";
 
 export interface BeanCameraTarget {
   lat: number;
@@ -63,10 +61,8 @@ interface GoogleBeanMapCanvasProps {
   showFarms: boolean;
   selectedOriginId: string | undefined;
   selectedFarmId: string | undefined;
-  mapTypeId: GoogleMapMode;
   cameraTarget: BeanCameraTarget | null;
   isLoadingFarms: boolean;
-  onChangeMapType: (mode: GoogleMapMode) => void;
   onSelectOrigin: (origin: BeanMapOriginStat) => void;
   onSelectFarm: (farm: CoffeeFarm) => void;
   onSelectGooglePlace: (place: PickedFarmPlace) => void;
@@ -105,7 +101,7 @@ function parseFarmPlace(
     regionName: regionComp?.longText ?? "커피 산지",
     lat: Number(loc.lat().toFixed(5)),
     lng: Number(loc.lng().toFixed(5)),
-    websiteUrl: place.websiteURI ?? null,
+    websiteUrl: sanitizeHttpUrl(place.websiteURI),
   };
 }
 
@@ -162,6 +158,22 @@ function CameraController({
   cameraTarget: BeanCameraTarget | null;
 }) {
   const map = useMap();
+
+  // Explicitly enforce satellite hybrid mode and disable Google Maps v3.59+ 4-way cameraControl
+  // (since @vis.gl/react-google-maps filters unknown keys like `cameraControl` out of mapOptionKeys).
+  useEffect(() => {
+    if (!map) return;
+    map.setOptions({
+      mapTypeId: "hybrid",
+      cameraControl: false,
+      panControl: false,
+      rotateControl: false,
+      streetViewControl: false,
+      mapTypeControl: false,
+      keyboardShortcuts: false,
+      zoomControl: true,
+    });
+  }, [map]);
 
   useEffect(() => {
     if (!map || !cameraTarget) return;
@@ -391,19 +403,15 @@ interface PredictionItem {
 }
 
 function GoogleFarmPlacesToolbar({
-  mapTypeId,
   isLoadingFarms,
   pendingPlaceId,
   onClearPendingPlaceId,
-  onChangeMapType,
   onSelectGooglePlace,
   onFetchFarmsInBounds,
 }: {
-  mapTypeId: GoogleMapMode;
   isLoadingFarms: boolean;
   pendingPlaceId: string | null;
   onClearPendingPlaceId: () => void;
-  onChangeMapType: (mode: GoogleMapMode) => void;
   onSelectGooglePlace: (place: PickedFarmPlace) => void;
   onFetchFarmsInBounds: (bounds: BeanViewportBounds) => void;
 }) {
@@ -414,6 +422,7 @@ function GoogleFarmPlacesToolbar({
   const [query, setQuery] = useState("");
   const [predictions, setPredictions] = useState<PredictionItem[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   const sessionTokenRef =
     useRef<google.maps.places.AutocompleteSessionToken | null>(null);
@@ -432,6 +441,7 @@ function GoogleFarmPlacesToolbar({
     let cancelled = false;
     const timer = setTimeout(async () => {
       setSearching(true);
+      setSearchError(null);
       try {
         if (!sessionTokenRef.current) {
           sessionTokenRef.current = new placesLib.AutocompleteSessionToken();
@@ -456,7 +466,12 @@ function GoogleFarmPlacesToolbar({
         }
         setPredictions(items);
       } catch {
-        if (!cancelled) setPredictions([]);
+        if (!cancelled) {
+          setPredictions([]);
+          setSearchError(
+            "Google Cloud에서 'Places API (New)'가 활성화되어 있는지 확인해 주세요."
+          );
+        }
       } finally {
         if (!cancelled) setSearching(false);
       }
@@ -471,6 +486,7 @@ function GoogleFarmPlacesToolbar({
   async function handlePickPrediction(item: PredictionItem) {
     setPredictions([]);
     setQuery(item.mainText);
+    setSearchError(null);
     try {
       const place = item.prediction.toPlace();
       await place.fetchFields({ fields: PLACE_DETAIL_FIELDS });
@@ -478,7 +494,7 @@ function GoogleFarmPlacesToolbar({
       const parsed = parseFarmPlace(place);
       if (parsed) callbackRef.current(parsed);
     } catch {
-      // ignore
+      setSearchError("농장 상세 정보를 불러오지 못했습니다.");
     }
   }
 
@@ -533,7 +549,10 @@ function GoogleFarmPlacesToolbar({
               onChange={(e) => {
                 const next = e.target.value;
                 setQuery(next);
-                if (next.trim().length < 2) setPredictions([]);
+                if (next.trim().length < 2) {
+                  setPredictions([]);
+                  setSearchError(null);
+                }
               }}
               placeholder={pick(
                 "실제 커피 농장 검색 (예: La Esmeralda)...",
@@ -549,6 +568,7 @@ function GoogleFarmPlacesToolbar({
                 onClick={() => {
                   setQuery("");
                   setPredictions([]);
+                  setSearchError(null);
                 }}
                 aria-label="검색어 지우기"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-[#7c6d63] hover:text-espresso"
@@ -582,6 +602,12 @@ function GoogleFarmPlacesToolbar({
               ))}
             </div>
           )}
+
+          {searchError && (
+            <div className="mt-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 shadow-sm">
+              {searchError}
+            </div>
+          )}
         </div>
 
         <button
@@ -598,31 +624,6 @@ function GoogleFarmPlacesToolbar({
           {pick("이 지역 실제 농장 탐색", "Find Farms Here")}
         </button>
       </div>
-
-      {/* Map Layer Switcher: Terrain / Satellite Hybrid / Roadmap */}
-      <div className="inline-flex items-center rounded-full border border-border-subtle bg-surface/95 p-0.5 text-[11px] font-semibold shadow-md backdrop-blur-sm">
-        <Layers className="ml-2 mr-1 h-3.5 w-3.5 text-origin" />
-        {(
-          [
-            { id: "hybrid", labelKo: "위성", labelEn: "Satellite" },
-            { id: "terrain", labelKo: "지형", labelEn: "Terrain" },
-            { id: "roadmap", labelKo: "기본", labelEn: "Map" },
-          ] as { id: GoogleMapMode; labelKo: string; labelEn: string }[]
-        ).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onChangeMapType(item.id)}
-            className={`rounded-full px-2.5 py-1 transition ${
-              mapTypeId === item.id
-                ? "bg-origin text-white"
-                : "text-[#5f5248] hover:text-espresso"
-            }`}
-          >
-            {pick(item.labelKo, item.labelEn)}
-          </button>
-        ))}
-      </div>
     </div>
   );
 }
@@ -634,10 +635,8 @@ export function GoogleBeanMapCanvas({
   showFarms,
   selectedOriginId,
   selectedFarmId,
-  mapTypeId,
   cameraTarget,
   isLoadingFarms,
-  onChangeMapType,
   onSelectOrigin,
   onSelectFarm,
   onSelectGooglePlace,
@@ -658,21 +657,25 @@ export function GoogleBeanMapCanvas({
     <div className="relative h-[480px] lg:h-[600px] w-full">
       <APIProvider apiKey={apiKey} libraries={GOOGLE_MAPS_LIBRARIES}>
         <GoogleFarmPlacesToolbar
-          mapTypeId={mapTypeId}
           isLoadingFarms={isLoadingFarms}
           pendingPlaceId={pendingPlaceId}
           onClearPendingPlaceId={clearPendingPlaceId}
-          onChangeMapType={onChangeMapType}
           onSelectGooglePlace={onSelectGooglePlace}
           onFetchFarmsInBounds={onFetchFarmsInBounds}
         />
         <GoogleMap
-          mapId={process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || "DEMO_MAP_ID"}
+          mapId={
+            process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID?.trim() || "DEMO_MAP_ID"
+          }
           defaultCenter={{ lat: 5, lng: 12 }}
           defaultZoom={2}
-          mapTypeId={mapTypeId}
+          mapTypeId="hybrid"
           gestureHandling="greedy"
-          disableDefaultUI={false}
+          disableDefaultUI={true}
+          zoomControl={true}
+          panControl={false}
+          rotateControl={false}
+          keyboardShortcuts={false}
           streetViewControl={false}
           mapTypeControl={false}
           onClick={handleMapClick}

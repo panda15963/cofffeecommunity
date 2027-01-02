@@ -6,7 +6,7 @@ import {
   getUserInteractions,
 } from "@/lib/domain/queries";
 import { getAllWorldCountries } from "@/lib/domain/world-countries-server";
-import { getGoogleMapsApiKey, getMapStyleUrl } from "@/lib/supabase/env";
+import { getGoogleMapsApiKey } from "@/lib/supabase/env";
 
 export const metadata: Metadata = {
   title: "전 세계 카페 지도",
@@ -25,7 +25,6 @@ async function CafeMapContent() {
       initialSavedCafeIds={interactions.savedCafeIds}
       initialCollections={collections}
       googleMapsApiKey={getGoogleMapsApiKey()}
-      mapStyleUrl={getMapStyleUrl()}
     />
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import * as maplibregl from "maplibre-gl";
 import {
   Check,
   ChevronRight,
@@ -43,7 +42,6 @@ interface CafeWorldMapProps {
   initialSavedCafeIds?: string[];
   initialCollections?: CafeCollection[];
   googleMapsApiKey: string | null;
-  mapStyleUrl: string;
 }
 
 const CONTINENTS: { name: ContinentName; subtitle: string }[] = [
@@ -56,37 +54,6 @@ const CONTINENTS: { name: ContinentName; subtitle: string }[] = [
 ];
 
 const AUTO_REFRESH_MIN_ZOOM = 12;
-
-type GeoJsonData = Extract<
-  maplibregl.SourceSpecification,
-  { type: "geojson" }
->["data"];
-
-function buildCafesGeoJson(
-  cafes: Cafe[],
-  selectedId: string | undefined
-): GeoJsonData {
-  return {
-    type: "FeatureCollection",
-    features: cafes.map((c) => {
-      const isLive = c.id.startsWith("osm-") || c.id.startsWith("gplace-");
-      return {
-        type: "Feature",
-        geometry: {
-          type: "Point",
-          coordinates: [c.longitude, c.latitude],
-        },
-        properties: {
-          cafe_id: c.id,
-          name: c.name,
-          is_roastery: c.is_roastery ? 1 : 0,
-          is_live: isLive ? 1 : 0,
-          selected: c.id === selectedId ? 1 : 0,
-        },
-      };
-    }),
-  };
-}
 
 function getCityBounds(city: CityOption): ViewportBounds {
   const half = city.span / 2;
@@ -160,9 +127,7 @@ export function CafeWorldMap({
   initialSavedCafeIds = [],
   initialCollections = [],
   googleMapsApiKey,
-  mapStyleUrl,
 }: CafeWorldMapProps) {
-  const useGoogleMaps = Boolean(googleMapsApiKey);
   const { openLoginModal } = useLoginModal();
   const { locale, isEn, pick } = useLocale();
 
@@ -232,11 +197,9 @@ export function CafeWorldMap({
   );
   const [isLoadingLive, setIsLoadingLive] = useState<boolean>(false);
   const [autoRefreshOnMove, setAutoRefreshOnMove] = useState<boolean>(false);
-  const [mapReady, setMapReady] = useState<boolean>(false);
   const [liveStatus, setLiveStatus] = useState<string>("");
 
   // In-city filters
-  const [search, setSearch] = useState("");
   const [onlyRoastery, setOnlyRoastery] = useState(false);
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [selectedCafeId, setSelectedCafeId] = useState<string>("");
@@ -257,16 +220,13 @@ export function CafeWorldMap({
   const [newDesc, setNewDesc] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
 
-  // Refs for cancellation, debounce, and MapLibre
+  // Refs for cancellation and debounce
   const abortControllerRef = useRef<AbortController | null>(null);
   const cityAbortRef = useRef<AbortController | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const citySearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
-  const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<maplibregl.Map | null>(null);
-  const isAddingRef = useRef(isAdding);
   const autoRefreshRef = useRef(autoRefreshOnMove);
   const activeLocationRef = useRef<{
     country: WorldCountryItem | null;
@@ -275,10 +235,6 @@ export function CafeWorldMap({
     country: null,
     city: null,
   });
-
-  useEffect(() => {
-    isAddingRef.current = isAdding;
-  }, [isAdding]);
 
   useEffect(() => {
     autoRefreshRef.current = autoRefreshOnMove;
@@ -302,21 +258,12 @@ export function CafeWorldMap({
   }, []);
 
   const filteredCafes = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return cafes.filter((cafe) => {
       if (onlyRoastery && !cafe.is_roastery) return false;
       if (activeTag && !cafe.tags.includes(activeTag)) return false;
-      if (
-        q &&
-        !cafe.name.toLowerCase().includes(q) &&
-        !cafe.city.toLowerCase().includes(q) &&
-        !cafe.address.toLowerCase().includes(q)
-      ) {
-        return false;
-      }
       return true;
     });
-  }, [activeTag, cafes, onlyRoastery, search]);
+  }, [activeTag, cafes, onlyRoastery]);
 
   const selectedCafe = useMemo(
     () =>
@@ -324,30 +271,14 @@ export function CafeWorldMap({
     [filteredCafes, selectedCafeId]
   );
 
-  const filteredCafesRef = useRef(filteredCafes);
-  useEffect(() => {
-    filteredCafesRef.current = filteredCafes;
-  }, [filteredCafes]);
-
-  const moveCamera = useCallback(
-    (lng: number, lat: number, zoom: number) => {
-      if (useGoogleMaps) {
-        setCameraTarget((prev) => ({
-          lat,
-          lng,
-          zoom: Math.round(zoom),
-          seq: (prev?.seq ?? 0) + 1,
-        }));
-      } else {
-        mapRef.current?.flyTo({
-          center: [lng, lat],
-          zoom,
-          duration: 750,
-        });
-      }
-    },
-    [useGoogleMaps]
-  );
+  const moveCamera = useCallback((lng: number, lat: number, zoom: number) => {
+    setCameraTarget((prev) => ({
+      lat,
+      lng,
+      zoom: Math.round(zoom),
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+  }, []);
 
   // Fetch cities for selected country dynamically from /api/world-locations
   const fetchCitiesForCountry = useCallback(
@@ -469,7 +400,6 @@ export function CafeWorldMap({
     setSelectedCafeId("");
     setLiveStatus("");
     setIsLoadingLive(false);
-    setSearch("");
     setActiveTag(null);
     setOnlyRoastery(false);
     setIsAdding(false);
@@ -495,7 +425,6 @@ export function CafeWorldMap({
     setSelectedCafeId("");
     setLiveStatus("");
     setIsLoadingLive(false);
-    setSearch("");
     setActiveTag(null);
     setOnlyRoastery(false);
     setIsAdding(false);
@@ -517,7 +446,6 @@ export function CafeWorldMap({
     setSelectedCafeId("");
     setLiveStatus("");
     setIsLoadingLive(false);
-    setSearch("");
     setActiveTag(null);
     setOnlyRoastery(false);
     setNewCountryCode(country.code);
@@ -542,7 +470,6 @@ export function CafeWorldMap({
   function handleSelectCity(city: CityOption) {
     if (!selectedCountry) return;
     setSelectedCity(city);
-    setSearch("");
     setActiveTag(null);
     setNewCountryCode(selectedCountry.code);
     setNewCity(city.nameEn);
@@ -588,233 +515,6 @@ export function CafeWorldMap({
     },
     [fetchCafesForArea]
   );
-
-  function handleManualMapLibreFetch() {
-    const map = mapRef.current;
-    if (!map || !selectedCountry || !selectedCity) return;
-    const b = map.getBounds();
-    void fetchCafesForArea(
-      {
-        south: b.getSouth(),
-        west: b.getWest(),
-        north: b.getNorth(),
-        east: b.getEast(),
-        zoom: map.getZoom(),
-      },
-      selectedCountry,
-      selectedCity,
-      `${selectedCountry.nameKo} 현재 지도 화면`
-    );
-  }
-
-  // Initialize MapLibre WebGL fallback ONLY once all 3 steps are unlocked
-  useEffect(() => {
-    if (useGoogleMaps || !isMapUnlocked || !mapContainerRef.current) return;
-    if (mapRef.current) return;
-
-    const initialCity = activeLocationRef.current.city;
-    if (!initialCity) return;
-
-    maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
-
-    const map = new maplibregl.Map({
-      container: mapContainerRef.current,
-      style: mapStyleUrl,
-      center: [initialCity.lng, initialCity.lat],
-      zoom: initialCity.zoom,
-      attributionControl: false,
-    });
-
-    map.addControl(
-      new maplibregl.NavigationControl({ showCompass: false }),
-      "top-right"
-    );
-    map.addControl(
-      new maplibregl.AttributionControl({ compact: true }),
-      "bottom-right"
-    );
-
-    map.on("load", () => {
-      map.addSource("city-cafes", {
-        type: "geojson",
-        data: buildCafesGeoJson(filteredCafesRef.current, undefined),
-        cluster: true,
-        clusterMaxZoom: 14,
-        clusterRadius: 44,
-      });
-
-      map.addLayer({
-        id: "cafe-clusters",
-        type: "circle",
-        source: "city-cafes",
-        filter: ["has", "point_count"],
-        paint: {
-          "circle-color": [
-            "step",
-            ["get", "point_count"],
-            "#c26d2d",
-            20,
-            "#8c4314",
-            80,
-            "#4a2c1d",
-          ],
-          "circle-radius": [
-            "step",
-            ["get", "point_count"],
-            15,
-            20,
-            20,
-            80,
-            24,
-          ],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#ffffff",
-        },
-      });
-
-      map.addLayer({
-        id: "cafe-cluster-count",
-        type: "symbol",
-        source: "city-cafes",
-        filter: ["has", "point_count"],
-        layout: {
-          "text-field": ["get", "point_count_abbreviated"],
-          "text-font": ["Noto Sans Bold"],
-          "text-size": 12,
-          "text-allow-overlap": true,
-        },
-        paint: {
-          "text-color": "#ffffff",
-        },
-      });
-
-      map.addLayer({
-        id: "cafe-points",
-        type: "circle",
-        source: "city-cafes",
-        filter: ["!", ["has", "point_count"]],
-        paint: {
-          "circle-radius": [
-            "case",
-            ["==", ["get", "selected"], 1],
-            11,
-            ["==", ["get", "is_live"], 1],
-            7,
-            8.5,
-          ],
-          "circle-color": [
-            "case",
-            ["==", ["get", "is_live"], 1],
-            "#0f766e",
-            ["==", ["get", "is_roastery"], 1],
-            "#4a2c1d",
-            "#b85d19",
-          ],
-          "circle-stroke-width": [
-            "case",
-            ["==", ["get", "selected"], 1],
-            3,
-            2,
-          ],
-          "circle-stroke-color": [
-            "case",
-            ["==", ["get", "selected"], 1],
-            "#fbbf24",
-            "#ffffff",
-          ],
-        },
-      });
-
-      map.on("click", "cafe-clusters", async (e) => {
-        const feature = e.features?.[0];
-        if (!feature) return;
-        const clusterId = feature.properties?.cluster_id as number | undefined;
-        const source = map.getSource("city-cafes") as
-          | maplibregl.GeoJSONSource
-          | undefined;
-        if (clusterId === undefined || !source) return;
-        try {
-          const zoom = await source.getClusterExpansionZoom(clusterId);
-          if (feature.geometry.type === "Point") {
-            const [lng, lat] = feature.geometry.coordinates;
-            map.easeTo({
-              center: [lng, lat],
-              zoom: Math.min(zoom + 1, 16),
-              duration: 500,
-            });
-          }
-        } catch {
-          // ignore
-        }
-      });
-
-      map.on("click", "cafe-points", (e) => {
-        const feature = e.features?.[0];
-        const cafeId = String(feature?.properties?.cafe_id ?? "");
-        if (!cafeId) return;
-        setSelectedCafeId(cafeId);
-        if (feature?.geometry.type === "Point") {
-          const [lng, lat] = feature.geometry.coordinates;
-          map.flyTo({
-            center: [lng, lat],
-            zoom: Math.max(map.getZoom(), 14.5),
-            duration: 550,
-          });
-        }
-      });
-
-      for (const layerId of ["cafe-clusters", "cafe-points"]) {
-        map.on("mouseenter", layerId, () => {
-          map.getCanvas().style.cursor = "pointer";
-        });
-        map.on("mouseleave", layerId, () => {
-          map.getCanvas().style.cursor = "";
-        });
-      }
-
-      setMapReady(true);
-    });
-
-    map.on("click", (evt: maplibregl.MapMouseEvent) => {
-      if (isAddingRef.current) {
-        setPickedCoords({
-          lat: Number(evt.lngLat.lat.toFixed(5)),
-          lng: Number(evt.lngLat.lng.toFixed(5)),
-        });
-      }
-    });
-
-    map.on("moveend", () => {
-      const b = map.getBounds();
-      handleViewportIdle({
-        south: b.getSouth(),
-        west: b.getWest(),
-        north: b.getNorth(),
-        east: b.getEast(),
-        zoom: map.getZoom(),
-      });
-    });
-
-    mapRef.current = map;
-
-    return () => {
-      map.remove();
-      mapRef.current = null;
-      setMapReady(false);
-    };
-  }, [handleViewportIdle, isMapUnlocked, mapStyleUrl, useGoogleMaps]);
-
-  // Sync MapLibre GeoJSON source when filtered cafes or selection changes
-  useEffect(() => {
-    if (useGoogleMaps || !mapReady || !isMapUnlocked) return;
-    const map = mapRef.current;
-    if (!map) return;
-    const source = map.getSource("city-cafes") as
-      | maplibregl.GeoJSONSource
-      | undefined;
-    if (!source) return;
-    source.setData(buildCafesGeoJson(filteredCafes, selectedCafe?.id));
-  }, [filteredCafes, isMapUnlocked, mapReady, selectedCafe, useGoogleMaps]);
 
   const flyToCafe = useCallback(
     (cafe: Cafe) => {
@@ -1611,15 +1311,10 @@ export function CafeWorldMap({
                   </span>
                 </h2>
                 <p className="text-xs text-[#7c6d63]">
-                  {useGoogleMaps
-                    ? pick(
-                        "지도 위 Google Places 검색창에서 카페를 선택하거나 지도를 클릭하면 정보가 자동으로 채워집니다.",
-                        "Pick a cafe from Google Places search or click the map to autofill coordinates."
-                      )
-                    : pick(
-                        "아래 지도를 클릭하면 위도/경도가 자동으로 채워집니다.",
-                        "Click the map below to set latitude & longitude."
-                      )}{" "}
+                  {pick(
+                    "지도 위 Google Places 검색창에서 카페를 선택하거나 지도를 클릭하면 정보가 자동으로 채워집니다.",
+                    "Pick a cafe from Google Places search or click the map to autofill coordinates."
+                  )}{" "}
                   ({pick("현재", "Coords")}:{" "}
                   <span className="font-mono font-semibold text-caramel">
                     {pickedCoords.lat}, {pickedCoords.lng}
@@ -1720,47 +1415,25 @@ export function CafeWorldMap({
                   onManualFetchBounds={handleManualGoogleFetch}
                 />
               ) : (
-                <>
-                  <div
-                    ref={mapContainerRef}
-                    className="h-[460px] lg:h-[580px] w-full"
-                  />
-                  <div className="absolute left-3 right-3 top-3 z-10 flex flex-wrap items-center gap-2">
-                    <div className="relative flex-1 min-w-[200px] max-w-sm">
-                      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7c6d63]" />
-                      <input
-                        type="text"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder={`${selectedCity.nameKo} 내 카페 검색...`}
-                        className="w-full rounded-full border border-border-subtle bg-surface/95 py-2.5 pl-10 pr-8 text-xs font-medium text-espresso shadow-md backdrop-blur-sm outline-none focus:border-caramel"
-                      />
-                      {search && (
-                        <button
-                          type="button"
-                          onClick={() => setSearch("")}
-                          aria-label="검색어 지우기"
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-[#7c6d63] hover:text-espresso"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleManualMapLibreFetch}
-                      disabled={isLoadingLive}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-espresso px-3.5 py-2.5 text-xs font-semibold text-amber-50 shadow-md transition hover:bg-espresso/90 disabled:opacity-60"
-                    >
-                      {isLoadingLive ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Radar className="h-3.5 w-3.5 text-amber-300" />
-                      )}
-                      이 지역 카페 다시 불러오기
-                    </button>
+                <div className="flex h-[460px] lg:h-[580px] w-full flex-col items-center justify-center gap-3 bg-surface-muted/40 px-6 text-center">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-espresso text-amber-200 shadow-xs">
+                    <Globe2 className="h-6 w-6" />
                   </div>
-                </>
+                  <div className="space-y-1 max-w-md">
+                    <h3 className="text-sm font-bold text-espresso">
+                      {pick(
+                        "Google Maps API 키가 필요합니다",
+                        "Google Maps API Key Required"
+                      )}
+                    </h3>
+                    <p className="text-xs leading-relaxed text-[#6e6056]">
+                      {pick(
+                        "구글 위성 지도를 표시하려면 환경 변수 NEXT_PUBLIC_GOOGLE_MAPS_API_KEY를 설정해 주세요. 설정 후 서버를 재시작(또는 Vercel 재배포)하면 구글 위성 지도가 바로 열립니다.",
+                        "Set NEXT_PUBLIC_GOOGLE_MAPS_API_KEY in your environment variables to load Google Satellite Maps."
+                      )}
+                    </p>
+                  </div>
+                </div>
               )}
 
               {/* Legend */}

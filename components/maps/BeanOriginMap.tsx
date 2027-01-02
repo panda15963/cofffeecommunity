@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import * as maplibregl from "maplibre-gl";
 import {
   Check,
   ChevronRight,
@@ -39,7 +38,6 @@ import {
   GoogleBeanMapCanvas,
   type BeanCameraTarget,
   type BeanViewportBounds,
-  type GoogleMapMode,
   type PickedFarmPlace,
 } from "./GoogleBeanMapCanvas";
 import { HarvestCalendarBanner } from "./HarvestCalendarBanner";
@@ -49,7 +47,6 @@ interface BeanOriginMapProps {
   personalStats: BeanMapOriginStat[];
   beanLogs: BeanLog[];
   googleMapsApiKey: string | null;
-  mapStyleUrl: string;
   currentUserId?: string | null;
 }
 
@@ -179,102 +176,6 @@ function getOriginCoffeeRegion(
   return "아시아·태평양";
 }
 
-type GeoJsonData = Extract<
-  maplibregl.SourceSpecification,
-  { type: "geojson" }
->["data"];
-
-const COFFEE_BELT_BAND_GEOJSON: GeoJsonData = {
-  type: "FeatureCollection",
-  features: [
-    {
-      type: "Feature",
-      properties: { kind: "band" },
-      geometry: {
-        type: "Polygon",
-        coordinates: [
-          [
-            [-180, -23.5],
-            [180, -23.5],
-            [180, 23.5],
-            [-180, 23.5],
-            [-180, -23.5],
-          ],
-        ],
-      },
-    },
-    {
-      type: "Feature",
-      properties: { kind: "tropic" },
-      geometry: {
-        type: "LineString",
-        coordinates: [
-          [-180, 23.5],
-          [180, 23.5],
-        ],
-      },
-    },
-    {
-      type: "Feature",
-      properties: { kind: "tropic" },
-      geometry: {
-        type: "LineString",
-        coordinates: [
-          [-180, -23.5],
-          [180, -23.5],
-        ],
-      },
-    },
-  ],
-};
-
-function buildOriginsGeoJson(
-  origins: BeanMapOriginStat[],
-  selectedId: string | undefined
-): GeoJsonData {
-  return {
-    type: "FeatureCollection",
-    features: origins.map((o) => ({
-      type: "Feature",
-      geometry: {
-        type: "Point",
-        coordinates: [o.longitude, o.latitude],
-      },
-      properties: {
-        origin_id: o.origin_id,
-        country_code: o.country_code,
-        region_name_ko: o.region_name_ko,
-        log_count: o.log_count,
-        tasted: o.log_count > 0 ? 1 : 0,
-        selected: o.origin_id === selectedId ? 1 : 0,
-      },
-    })),
-  };
-}
-
-function buildFarmsGeoJson(
-  farms: CoffeeFarm[],
-  selectedFarmId: string | undefined
-): GeoJsonData {
-  return {
-    type: "FeatureCollection",
-    features: farms.map((f) => ({
-      type: "Feature",
-      geometry: {
-        type: "Point",
-        coordinates: [f.longitude, f.latitude],
-      },
-      properties: {
-        farm_id: f.id,
-        country_code: f.country_code,
-        name_ko: f.name_ko,
-        is_live: f.farm_type === "live" ? 1 : 0,
-        selected: f.id === selectedFarmId ? 1 : 0,
-      },
-    })),
-  };
-}
-
 interface CountrySummary {
   code: string;
   nameKo: string;
@@ -290,10 +191,8 @@ export function BeanOriginMap({
   personalStats,
   beanLogs,
   googleMapsApiKey,
-  mapStyleUrl,
   currentUserId,
 }: BeanOriginMapProps) {
-  const useGoogleMaps = Boolean(googleMapsApiKey);
   const { locale, isEn, pick } = useLocale();
 
   const [mode, setMode] = useState<"community" | "personal">("community");
@@ -317,16 +216,10 @@ export function BeanOriginMap({
   const [farmStatus, setFarmStatus] = useState<string | null>(null);
   const [sidebarTab, setSidebarTab] = useState<"farms" | "origins">("farms");
 
-  // Google Maps camera & layer state (default Satellite Hybrid view)
-  const [mapTypeId, setMapTypeId] = useState<GoogleMapMode>("hybrid");
+  // Google Maps camera state (locked to Satellite Hybrid view)
   const [cameraTarget, setCameraTarget] = useState<BeanCameraTarget | null>(
     null
   );
-
-  // MapLibre fallback state
-  const [mapReady, setMapReady] = useState(false);
-  const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<maplibregl.Map | null>(null);
   const farmAbortRef = useRef<AbortController | null>(null);
 
   const rawStats = mode === "community" ? communityStats : personalStats;
@@ -498,17 +391,6 @@ export function BeanOriginMap({
     });
   }, [allFarms, selectedOrigin]);
 
-  const rawStatsRef = useRef(rawStats);
-  const visibleFarmsRef = useRef(visibleFarms);
-
-  useEffect(() => {
-    rawStatsRef.current = rawStats;
-  }, [rawStats]);
-
-  useEffect(() => {
-    visibleFarmsRef.current = visibleFarms;
-  }, [visibleFarms]);
-
   useEffect(() => {
     return () => {
       farmAbortRef.current?.abort();
@@ -528,18 +410,6 @@ export function BeanOriginMap({
       totalLogs,
     };
   }, [rawStats]);
-
-  const tastedCountryCodes = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          rawStats
-            .filter((s) => s.log_count > 0)
-            .map((s) => s.country_code.toUpperCase())
-        )
-      ),
-    [rawStats]
-  );
 
   const matchingLogs = useMemo(() => {
     if (!selectedOrigin) return [];
@@ -561,12 +431,12 @@ export function BeanOriginMap({
       setCameraTarget((prev) => ({
         lat,
         lng,
-        zoom: useGoogleMaps ? Math.round(zoom) : zoom,
+        zoom: Math.round(zoom),
         bounds,
         seq: (prev?.seq ?? 0) + 1,
       }));
     },
-    [useGoogleMaps]
+    []
   );
 
   // Fetch live coffee farms around a bounding box via /api/coffee-farms
@@ -641,7 +511,7 @@ export function BeanOriginMap({
     []
   );
 
-  // Select a Real Coffee Farm -> flies straight in and switches Google Map to Satellite Hybrid!
+  // Select a Real Coffee Farm -> flies straight into Satellite Hybrid view
   const handleSelectFarm = useCallback(
     (farm: CoffeeFarm, zoomLevel = 15) => {
       setSelectedFarmId(farm.id);
@@ -651,12 +521,9 @@ export function BeanOriginMap({
       if (allCountries.some((c) => c.code === code)) {
         setSelectedCountryCode(code);
       }
-      if (useGoogleMaps) {
-        setMapTypeId("hybrid");
-      }
       moveCamera(farm.longitude, farm.latitude, zoomLevel);
     },
-    [allCountries, moveCamera, useGoogleMaps]
+    [allCountries, moveCamera]
   );
 
   // Handle Google Places (New) search or native Google Maps POI click for a farm
@@ -702,7 +569,6 @@ export function BeanOriginMap({
       ]);
       setSelectedFarmId(newFarm.id);
       setShowFarms(true);
-      setMapTypeId("hybrid");
       setFarmStatus(`"${place.name}" 위치를 위성 지도로 열었습니다.`);
       moveCamera(place.lng, place.lat, 16);
     },
@@ -721,301 +587,6 @@ export function BeanOriginMap({
     },
     [moveCamera]
   );
-
-  // Initialize MapLibre WebGL fallback ONLY when Google Maps API key is not configured
-  useEffect(() => {
-    if (useGoogleMaps || !mapContainerRef.current || mapRef.current) return;
-
-    maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
-
-    const map = new maplibregl.Map({
-      container: mapContainerRef.current,
-      style: mapStyleUrl,
-      center: [12, 4],
-      zoom: 1.45,
-      attributionControl: false,
-    });
-
-    map.addControl(
-      new maplibregl.NavigationControl({ showCompass: false }),
-      "top-right"
-    );
-    map.addControl(
-      new maplibregl.AttributionControl({ compact: true }),
-      "bottom-right"
-    );
-
-    let cancelled = false;
-
-    map.on("load", async () => {
-      if (cancelled) return;
-
-      map.addSource("coffee-belt-band", {
-        type: "geojson",
-        data: COFFEE_BELT_BAND_GEOJSON,
-      });
-
-      map.addLayer({
-        id: "coffee-belt-band-fill",
-        type: "fill",
-        source: "coffee-belt-band",
-        filter: ["==", ["get", "kind"], "band"],
-        paint: { "fill-color": "#2b5c43", "fill-opacity": 0.06 },
-      });
-
-      map.addLayer({
-        id: "coffee-belt-tropic-lines",
-        type: "line",
-        source: "coffee-belt-band",
-        filter: ["==", ["get", "kind"], "tropic"],
-        paint: {
-          "line-color": "#2b5c43",
-          "line-opacity": 0.32,
-          "line-width": 1,
-          "line-dasharray": [4, 4],
-        },
-      });
-
-      try {
-        const res = await fetch("/api/coffee-belt-geojson");
-        if (res.ok && !cancelled) {
-          const geojson = (await res.json()) as {
-            type: "FeatureCollection";
-            features: unknown[];
-          };
-          if (geojson.features.length > 0 && !map.getSource("coffee-countries")) {
-            map.addSource("coffee-countries", {
-              type: "geojson",
-              data: geojson as GeoJsonData,
-            });
-            map.addLayer({
-              id: "coffee-countries-fill",
-              type: "fill",
-              source: "coffee-countries",
-              paint: { "fill-color": "#68a37f", "fill-opacity": 0.22 },
-            });
-            map.addLayer({
-              id: "coffee-countries-outline",
-              type: "line",
-              source: "coffee-countries",
-              paint: {
-                "line-color": "#1f4230",
-                "line-width": 1.1,
-                "line-opacity": 0.65,
-              },
-            });
-          }
-        }
-      } catch {
-        // Non-blocking
-      }
-
-      if (cancelled) return;
-
-      map.addSource("coffee-origins", {
-        type: "geojson",
-        data: buildOriginsGeoJson(rawStatsRef.current, undefined),
-        cluster: true,
-        clusterMaxZoom: 6,
-        clusterRadius: 42,
-      });
-
-      map.addLayer({
-        id: "origin-clusters",
-        type: "circle",
-        source: "coffee-origins",
-        filter: ["has", "point_count"],
-        paint: {
-          "circle-color": [
-            "step",
-            ["get", "point_count"],
-            "#3e7d5a",
-            6,
-            "#2b5c43",
-            15,
-            "#183d29",
-          ],
-          "circle-radius": [
-            "step",
-            ["get", "point_count"],
-            15,
-            6,
-            19,
-            15,
-            24,
-          ],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#ffffff",
-        },
-      });
-
-      map.addLayer({
-        id: "origin-cluster-count",
-        type: "symbol",
-        source: "coffee-origins",
-        filter: ["has", "point_count"],
-        layout: {
-          "text-field": ["get", "point_count_abbreviated"],
-          "text-font": ["Noto Sans Bold"],
-          "text-size": 12,
-          "text-allow-overlap": true,
-        },
-        paint: { "text-color": "#ffffff" },
-      });
-
-      map.addLayer({
-        id: "origin-points",
-        type: "circle",
-        source: "coffee-origins",
-        filter: ["!", ["has", "point_count"]],
-        paint: {
-          "circle-radius": [
-            "case",
-            ["==", ["get", "selected"], 1],
-            11,
-            ["==", ["get", "tasted"], 1],
-            9,
-            6.5,
-          ],
-          "circle-color": [
-            "case",
-            ["==", ["get", "tasted"], 1],
-            "#1f5c3a",
-            "#faf7f2",
-          ],
-          "circle-stroke-width": ["case", ["==", ["get", "selected"], 1], 3, 2],
-          "circle-stroke-color": [
-            "case",
-            ["==", ["get", "selected"], 1],
-            "#f59e0b",
-            ["==", ["get", "tasted"], 1],
-            "#ffffff",
-            "#1f4230",
-          ],
-        },
-      });
-
-      // Real coffee farms layer on MapLibre fallback
-      map.addSource("coffee-farms", {
-        type: "geojson",
-        data: buildFarmsGeoJson(visibleFarmsRef.current, undefined),
-      });
-
-      map.addLayer({
-        id: "farm-points",
-        type: "circle",
-        source: "coffee-farms",
-        paint: {
-          "circle-radius": ["case", ["==", ["get", "selected"], 1], 10, 7],
-          "circle-color": [
-            "case",
-            ["==", ["get", "is_live"], 1],
-            "#0f766e",
-            "#b45309",
-          ],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#ffffff",
-        },
-      });
-
-      map.on("click", "origin-points", (e) => {
-        const feature = e.features?.[0];
-        const originId = String(feature?.properties?.origin_id ?? "");
-        const countryCode = String(
-          feature?.properties?.country_code ?? ""
-        ).toUpperCase();
-        if (!originId) return;
-        setSelectedFarmId(null);
-        setSelectedOriginId(originId);
-        if (countryCode) {
-          setSelectedRegion(getOriginCoffeeRegion(countryCode));
-          setSelectedCountryCode(countryCode);
-        }
-      });
-
-      map.on("click", "farm-points", (e) => {
-        const feature = e.features?.[0];
-        const farmId = String(feature?.properties?.farm_id ?? "");
-        if (!farmId) return;
-        setSelectedFarmId(farmId);
-      });
-
-      setMapReady(true);
-    });
-
-    mapRef.current = map;
-
-    return () => {
-      cancelled = true;
-      map.remove();
-      mapRef.current = null;
-      setMapReady(false);
-    };
-  }, [mapStyleUrl, useGoogleMaps]);
-
-  useEffect(() => {
-    if (useGoogleMaps || !mapReady) return;
-    const map = mapRef.current;
-    if (!map) return;
-    const originSrc = map.getSource("coffee-origins") as
-      | maplibregl.GeoJSONSource
-      | undefined;
-    originSrc?.setData(
-      buildOriginsGeoJson(
-        visibleOrigins,
-        selectedFarmId ? undefined : selectedOrigin?.origin_id
-      )
-    );
-    const farmSrc = map.getSource("coffee-farms") as
-      | maplibregl.GeoJSONSource
-      | undefined;
-    farmSrc?.setData(
-      buildFarmsGeoJson(showFarms ? visibleFarms : [], selectedFarmId ?? undefined)
-    );
-  }, [
-    mapReady,
-    selectedFarmId,
-    selectedOrigin,
-    showFarms,
-    useGoogleMaps,
-    visibleFarms,
-    visibleOrigins,
-  ]);
-
-  useEffect(() => {
-    if (useGoogleMaps || !mapReady || !cameraTarget) return;
-    const map = mapRef.current;
-    if (!map) return;
-    if (cameraTarget.bounds) {
-      map.fitBounds(
-        [
-          [cameraTarget.bounds.west, cameraTarget.bounds.south],
-          [cameraTarget.bounds.east, cameraTarget.bounds.north],
-        ],
-        { padding: 80, maxZoom: 7.5, duration: 800 }
-      );
-    } else {
-      map.flyTo({
-        center: [cameraTarget.lng, cameraTarget.lat],
-        zoom: cameraTarget.zoom,
-        duration: 750,
-      });
-    }
-  }, [cameraTarget, mapReady, useGoogleMaps]);
-
-  useEffect(() => {
-    if (useGoogleMaps || !mapReady) return;
-    const map = mapRef.current;
-    if (!map || !map.getLayer("coffee-countries-fill")) return;
-    if (tastedCountryCodes.length > 0) {
-      map.setPaintProperty("coffee-countries-fill", "fill-color", [
-        "case",
-        ["in", ["get", "country_code"], ["literal", tastedCountryCodes]],
-        "#1f5c3a",
-        "#68a37f",
-      ]);
-    }
-  }, [mapReady, tastedCountryCodes, useGoogleMaps]);
 
   // Step 1: Select Coffee Belt Region
   function handleSelectRegion(regionKey: CoffeeRegionKey) {
@@ -1080,7 +651,7 @@ export function BeanOriginMap({
     setCountrySearch("");
     setOnlyTasted(false);
     setFarmStatus(null);
-    moveCamera(12, 4, useGoogleMaps ? 2 : 1.45);
+    moveCamera(12, 4, 2);
   }
 
   const isFiltered =
@@ -1103,9 +674,7 @@ export function BeanOriginMap({
               )}
             </span>
             <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
-              {useGoogleMaps
-                ? pick("Google 지도 (위성·지형 뷰)", "Google Satellite & Terrain")
-                : "MapLibre WebGL"}
+              {pick("Google 위성 지도", "Google Satellite Map")}
             </span>
             {selectedCountry && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
@@ -1554,7 +1123,7 @@ export function BeanOriginMap({
         </div>
       )}
 
-      {/* Google Maps / MapLibre Canvas + Farm & Origin Inspector Split Layout */}
+      {/* Google Maps Satellite Canvas + Farm & Origin Inspector Split Layout */}
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Map Canvas */}
         <div className="lg:col-span-8 overflow-hidden rounded-3xl border border-border-subtle bg-surface shadow-xs relative">
@@ -1566,10 +1135,8 @@ export function BeanOriginMap({
               showFarms={showFarms}
               selectedOriginId={selectedOrigin?.origin_id}
               selectedFarmId={selectedFarmId ?? undefined}
-              mapTypeId={mapTypeId}
               cameraTarget={cameraTarget}
               isLoadingFarms={isLoadingFarms}
-              onChangeMapType={setMapTypeId}
               onSelectOrigin={flyToOrigin}
               onSelectFarm={(farm) => handleSelectFarm(farm, 15)}
               onSelectGooglePlace={handleSelectGooglePlace}
@@ -1582,7 +1149,25 @@ export function BeanOriginMap({
               }
             />
           ) : (
-            <div ref={mapContainerRef} className="h-[480px] lg:h-[600px] w-full" />
+            <div className="flex h-[480px] lg:h-[600px] w-full flex-col items-center justify-center gap-3 bg-surface-muted/40 px-6 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-origin text-emerald-100 shadow-xs">
+                <Satellite className="h-6 w-6" />
+              </div>
+              <div className="space-y-1 max-w-md">
+                <h3 className="text-sm font-bold text-espresso">
+                  {pick(
+                    "Google Maps API 키가 필요합니다",
+                    "Google Maps API Key Required"
+                  )}
+                </h3>
+                <p className="text-xs leading-relaxed text-[#6e6056]">
+                  {pick(
+                    "구글 위성 지도를 표시하려면 환경 변수 NEXT_PUBLIC_GOOGLE_MAPS_API_KEY를 설정해 주세요. 설정 후 서버를 재시작(또는 Vercel 재배포)하면 구글 위성 지도가 바로 열립니다.",
+                    "Set NEXT_PUBLIC_GOOGLE_MAPS_API_KEY in your environment variables to load Google Satellite Maps."
+                  )}
+                </p>
+              </div>
+            </div>
           )}
 
           {/* Legend */}
@@ -1722,7 +1307,7 @@ export function BeanOriginMap({
 
               {/* Satellite Zoom + External Google Maps Satellite Link */}
               <div className="flex flex-wrap gap-2 border-t border-border-subtle pt-3">
-                {useGoogleMaps && (
+                {googleMapsApiKey && (
                   <button
                     type="button"
                     onClick={() => handleSelectFarm(selectedFarm, 16)}

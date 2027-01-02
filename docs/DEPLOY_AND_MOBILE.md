@@ -9,7 +9,8 @@
    - **공개 키 (브라우저 노출 허용)**:
      - `NEXT_PUBLIC_SUPABASE_URL`
      - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-     - `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` *(선택 — 미입력 시 무료 MapLibre 자동 폴백)*
+     - `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` *(필수 — Google Maps 위성 지도 전용)*
+     - `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` *(권장 — Google Maps Cloud Map ID)*
    - **서버 전용 키 (절대 `NEXT_PUBLIC_`를 붙이지 마세요 — `/admin` 관리자·회원 탈퇴 기능에 필수)**:
      - `SUPABASE_SERVICE_ROLE_KEY`
      - `ADMIN_EMAILS` *(예: `seok7521@gmail.com`)*
@@ -22,45 +23,36 @@ npx vercel link
 npx vercel --prod
 ```
 
-### 배포 후 스마트폰에 앱처럼 설치하기 (PWA)
-- **안드로이드(Chrome) / PC(Chrome·Edge)**: 사이트 접속 후 상단 **`앱 설치`** 버튼 클릭 → 바로 홈 화면에 BrewAtlas 앱 아이콘이 설치됩니다.
+### 배포 후 스마트폰에 앱처럼 설치하기 (PWA / Android APK)
+- **안드로이드(APK 직접 설치)**: 사이트 상단 **`앱 설치`** 버튼 클릭 → `/api/download-apk`를 통해 최신 서명된 `BrewAtlas.apk`를 바로 다운로드하여 설치합니다.
+- **PC(Chrome·Edge)**: 사이트 접속 후 상단 **`앱 설치`** 버튼 클릭 → 바로 PWA 앱으로 설치됩니다.
 - **아이폰(Safari)**: 사이트 접속 후 상단 **`앱 설치`** 안내대로 `공유(□↑) → 홈 화면에 추가`를 누르면 전체화면 앱으로 설치됩니다.
 
 ### 배포 직후 필수 설정 2가지
 1. **Supabase Auth Redirect URL 추가**  
    https://supabase.com/dashboard/project/zdzyuqmduncxyloqznrg/auth/url-configuration  
-   - **Site URL**: `https://<발급된-vercel-도메인>`
+   - **Site URL**: `https://cofffeecommunity.vercel.app`
    - **Redirect URLs**에 추가:
-     - `https://<발급된-vercel-도메인>/auth/callback`
+     - `https://cofffeecommunity.vercel.app/auth/callback`
      - `http://localhost:3000/auth/callback`
-     - `brewatlas://auth/callback` *(Expo 모바일 앱용)*
-2. **Google Maps API Key 도메인 허용 (사용 시)**  
+     - `com.brewatlas.app://auth/callback` *(Android Capacitor 앱 소셜 로그인 복귀용)*
+2. **Google Maps API Key 도메인 허용**  
    https://console.cloud.google.com/google/maps-apis/credentials  
-   - Application restrictions → Websites에 `https://<발급된-vercel-도메인>/*` 추가
+   - Application restrictions → Websites에 `https://cofffeecommunity.vercel.app/*`, `http://localhost:3000/*` 추가
+   - API restrictions → **Maps JavaScript API**, **Places API (New)** 선택
 
 ---
 
-## 2. 네이티브 안드로이드 APK / 앱스토어 설치 파일 빌드 (`mobile/` Expo EAS)
+## 2. 네이티브 안드로이드 APK 자동 빌드 · 배포 (Capacitor 8 + GitHub Actions)
 
-### 2-1. 개발 중 스마트폰에서 즉시 미리보기 (Expo Go)
-```powershell
-cd mobile
-npm start
-# 같은 Wi-Fi가 아닐 때: npx expo start --tunnel
-```
+### 2-1. GitHub Actions 자동 서명 APK 빌드 (추천)
+- `main` 브랜치에 `android/`, `capacitor.config.ts`, `capacitor-web/` 변경이 푸시되거나 GitHub Actions에서 **`Build Android APK (Capacitor)`** 워크플로우를 수동 실행하면 자동으로 서명된 릴리스 APK가 빌드되어 `android-latest` 릴리스에 게시됩니다.
+- 웹사이트의 `/api/download-apk`가 최신 `BrewAtlas.apk`를 바로 다운로드할 수 있도록 연결되어 있습니다.
 
-### 2-2. 안드로이드 `.apk` 설치 파일 직접 만들기 (무료 · 스토어 불필요)
+### 2-2. 로컬에서 Android Studio / Gradle로 직접 빌드
 ```powershell
-cd mobile
-npx eas-cli login
-npm run build:apk
+npx cap sync android
+cd android
+.\gradlew.bat assembleRelease
 ```
-- Expo 무료 클라우드 서버가 약 5~10분 뒤 `.apk` 다운로드 링크 & QR 코드를 생성합니다.
-- 안드로이드 스마트폰으로 링크/QR을 열어 APK를 바로 설치할 수 있습니다.
-
-### 2-3. Google Play Store / Apple App Store 정식 출시용 빌드
-```powershell
-cd mobile
-npm run build:android   # Google Play 제출용 .aab
-npm run build:ios       # Apple App Store 제출용 .ipa (Apple 개발자 계정 필요)
-```
+- 생성된 APK 위치: `android/app/build/outputs/apk/release/`

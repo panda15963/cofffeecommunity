@@ -27,7 +27,7 @@
 
 ### 4. 전 세계 원두 · 농장 지도 (`/bean-map`) & 전 세계 카페 지도 (`/cafe-map`)
 - **원두·농장 지도**: 70개 커피 생산국 · 188개 세부 산지 · 46개 대표 실제 농장 + 실시간 OpenStreetMap 커피 농장 탐색, 수확기 캘린더 배너
-- **카페 지도**: 대륙 → 245개국 → 전 세계 도시 3단계 실시간 탐색, Google Maps 위성(Hybrid) + Places API (New) 검색 (API 키 미설정 시 MapLibre WebGL 자동 폴백), 카페 리뷰, **카페 투어 컬렉션**(`/tours/[slug]` 공유 링크)
+- **카페 지도**: 대륙 → 245개국 → 전 세계 도시 3단계 실시간 탐색, Google Maps 위성(Hybrid) 고정 + Places API (New) 검색, 카페 리뷰, **카페 투어 컬렉션**(`/tours/[slug]` 공유 링크)
 
 ### 5. BrewAtlas 카페 라디오 (지속 재생 하단 독)
 - 페이지 이동 시에도 끊기지 않는 우측 하단 1탭 제어 독 + OS 미디어 세션(잠금화면·이어폰 제어)
@@ -50,7 +50,7 @@
 - **웹 / PWA**: Next.js 16 (App Router, Turbopack, Cache Components) · React 19 · Tailwind CSS 4 · TypeScript → Vercel 배포
 - **Android 앱**: Capacitor 8 (`android/`) + Android Chrome Custom Tabs 딥링크 OAuth (`com.brewatlas.app://auth/callback`) + GitHub Actions 자동 서명 APK 빌드·배포
 - **백엔드 / DB / 인증 / 스토리지**: Supabase (PostgreSQL + PostGIS + Auth + Storage + RLS)
-- **지도**: Google Maps Platform (Satellite Hybrid, Places API New, AdvancedMarkerElement) + MapLibre GL / OpenStreetMap 자동 폴백
+- **지도**: Google Maps Platform (Satellite Hybrid 고정, Places API New, AdvancedMarkerElement)
 
 ---
 
@@ -83,7 +83,7 @@
 | `NEXT_PUBLIC_SUPABASE_URL` | 공개 | Supabase 프로젝트 URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 공개 | Supabase Publishable / Anon 키 |
 | `NEXT_PUBLIC_SITE_URL` | 공개 (선택) | 서비스 대표 도메인 (기본값: `https://cofffeecommunity.vercel.app`) |
-| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | 공개 (선택) | Google Maps / Places API 키 (미입력 시 MapLibre 폴백) |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | 공개 (필수) | Google Maps / Places API 키 (원두·카페 위성 지도 전용) |
 | `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` | 공개 (선택) | Google Maps Cloud Map ID |
 | `NEXT_PUBLIC_ANDROID_APK_URL` | 공개 (선택) | Android APK 커스텀 다운로드 URL (기본값: GitHub Release `android-latest`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | **서버 전용** | 원두 경제·복구 코드·온보딩 `app_metadata`, `/admin`, 회원 탈퇴용 Secret 키 (절대 클라이언트/Git 노출 금지) |

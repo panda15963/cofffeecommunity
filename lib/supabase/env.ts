@@ -27,8 +27,7 @@ export function isSupabaseConfigured(): boolean {
 }
 
 /**
- * Google Maps API Key for the Global Cafe Map (/cafe-map).
- * When unset, CafeWorldMap gracefully falls back to MapLibre GL.
+ * Google Maps API Key for Global Bean Origin Map (/bean-map) and Global Cafe Map (/cafe-map).
  */
 export function getGoogleMapsApiKey(): string | null {
   const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
@@ -36,15 +35,4 @@ export function getGoogleMapsApiKey(): string | null {
     return null;
   }
   return key;
-}
-
-/**
- * Free OpenFreeMap style URL used by the Global Bean Origin Map (/bean-map)
- * and as a zero-config fallback for the Global Cafe Map.
- */
-export function getMapStyleUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_MAP_STYLE_URL?.trim() ||
-    "https://tiles.openfreemap.org/styles/liberty"
-  );
 }

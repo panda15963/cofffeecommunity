@@ -12,11 +12,10 @@ import {
   type MapMouseEvent,
 } from "@vis.gl/react-google-maps";
 import { MarkerClusterer } from "@googlemaps/markerclusterer";
-import { Layers, Loader2, MapPin, Radar, Search, X } from "lucide-react";
+import { Loader2, MapPin, Radar, Search, X } from "lucide-react";
 import { useLocale } from "@/lib/i18n/LocaleContext";
+import { sanitizeHttpUrl } from "@/lib/security/url";
 import type { Cafe } from "@/lib/domain/types";
-
-type CafeMapTypeMode = "hybrid" | "roadmap" | "terrain";
 
 export interface CameraTarget {
   lat: number;
@@ -97,7 +96,7 @@ function parseNewPlace(place: google.maps.places.Place): PickedPlaceResult | nul
     lng: Number(loc.lng().toFixed(5)),
     rating: Number((place.rating ?? 0).toFixed(1)),
     reviewCount: place.userRatingCount ?? 0,
-    websiteUrl: place.websiteURI ?? null,
+    websiteUrl: sanitizeHttpUrl(place.websiteURI),
   };
 }
 
@@ -107,6 +106,22 @@ function CameraController({
   cameraTarget: CameraTarget | null;
 }) {
   const map = useMap();
+
+  // Explicitly enforce satellite hybrid mode and disable Google Maps v3.59+ 4-way cameraControl
+  // (since @vis.gl/react-google-maps filters unknown keys like `cameraControl` out of mapOptionKeys).
+  useEffect(() => {
+    if (!map) return;
+    map.setOptions({
+      mapTypeId: "hybrid",
+      cameraControl: false,
+      panControl: false,
+      rotateControl: false,
+      streetViewControl: false,
+      mapTypeControl: false,
+      keyboardShortcuts: false,
+      zoomControl: true,
+    });
+  }, [map]);
 
   useEffect(() => {
     if (!map || !cameraTarget) return;
@@ -262,19 +277,15 @@ interface PredictionItem {
 function GooglePlacesBridge({
   isAdding,
   isLoadingLive,
-  mapTypeId,
   pendingPlaceId,
   onClearPendingPlaceId,
-  onChangeMapType,
   onSelectPlace,
   onManualFetchBounds,
 }: {
   isAdding: boolean;
   isLoadingLive: boolean;
-  mapTypeId: CafeMapTypeMode;
   pendingPlaceId: string | null;
   onClearPendingPlaceId: () => void;
-  onChangeMapType: (mode: CafeMapTypeMode) => void;
   onSelectPlace: (place: PickedPlaceResult) => void;
   onManualFetchBounds: (bounds: ViewportBounds) => void;
 }) {
@@ -500,31 +511,6 @@ function GooglePlacesBridge({
           {pick("이 지역 카페 다시 불러오기", "Reload Cafes Here")}
         </button>
       </div>
-
-      {/* Satellite / Roadmap / Terrain Layer Switcher */}
-      <div className="inline-flex items-center rounded-full border border-border-subtle bg-surface/95 p-0.5 text-[11px] font-semibold shadow-md backdrop-blur-sm">
-        <Layers className="ml-2 mr-1 h-3.5 w-3.5 text-caramel" />
-        {(
-          [
-            { id: "hybrid", labelKo: "위성", labelEn: "Satellite" },
-            { id: "roadmap", labelKo: "기본", labelEn: "Map" },
-            { id: "terrain", labelKo: "지형", labelEn: "Terrain" },
-          ] as { id: CafeMapTypeMode; labelKo: string; labelEn: string }[]
-        ).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onChangeMapType(item.id)}
-            className={`rounded-full px-2.5 py-1 transition ${
-              mapTypeId === item.id
-                ? "bg-espresso text-amber-50"
-                : "text-[#5f5248] hover:text-espresso"
-            }`}
-          >
-            {pick(item.labelKo, item.labelEn)}
-          </button>
-        ))}
-      </div>
     </div>
   );
 }
@@ -546,7 +532,6 @@ export function GoogleCafeMapCanvas({
   onManualFetchBounds,
 }: GoogleCafeMapCanvasProps) {
   const [pendingPlaceId, setPendingPlaceId] = useState<string | null>(null);
-  const [mapTypeId, setMapTypeId] = useState<CafeMapTypeMode>("hybrid");
 
   function handleMapClick(evt: MapMouseEvent) {
     // Clicking any built-in Google Maps POI icon opens our on-demand cafe inspector
@@ -589,20 +574,24 @@ export function GoogleCafeMapCanvas({
         <GooglePlacesBridge
           isAdding={isAdding}
           isLoadingLive={isLoadingLive}
-          mapTypeId={mapTypeId}
           pendingPlaceId={pendingPlaceId}
           onClearPendingPlaceId={clearPendingPlaceId}
-          onChangeMapType={setMapTypeId}
           onSelectPlace={onSelectPlace}
           onManualFetchBounds={onManualFetchBounds}
         />
         <GoogleMap
-          mapId={process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || "DEMO_MAP_ID"}
+          mapId={
+            process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID?.trim() || "DEMO_MAP_ID"
+          }
           defaultCenter={defaultCenter}
           defaultZoom={defaultZoom}
-          mapTypeId={mapTypeId}
+          mapTypeId="hybrid"
           gestureHandling="greedy"
-          disableDefaultUI={false}
+          disableDefaultUI={true}
+          zoomControl={true}
+          panControl={false}
+          rotateControl={false}
+          keyboardShortcuts={false}
           streetViewControl={false}
           mapTypeControl={false}
           onClick={handleMapClick}

@@ -7,8 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "seed:origins": "node scripts/seed-world-origins.mjs",
-    "postinstall": "node -e \"require('fs').copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs','public/maplibre-gl-worker.mjs')\""
+    "seed:origins": "node scripts/seed-world-origins.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",
@@ -21,7 +20,6 @@
     "@vis.gl/react-google-maps": "^1.10.2",
     "country-state-city": "^3.2.1",
     "lucide-react": "^1.98.0",
-    "maplibre-gl": "^6.23.1",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",

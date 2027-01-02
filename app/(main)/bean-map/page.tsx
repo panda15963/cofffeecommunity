@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BeanOriginMap } from "@/components/maps/BeanOriginMap";
 import { getBeanLogs, getBeanMapStats } from "@/lib/domain/queries";
-import { getGoogleMapsApiKey, getMapStyleUrl } from "@/lib/supabase/env";
+import { getGoogleMapsApiKey } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -26,7 +26,6 @@ async function BeanMapContent() {
       personalStats={personalStatsRes.data}
       beanLogs={logsRes.data}
       googleMapsApiKey={getGoogleMapsApiKey()}
-      mapStyleUrl={getMapStyleUrl()}
       currentUserId={userId}
     />
   );
